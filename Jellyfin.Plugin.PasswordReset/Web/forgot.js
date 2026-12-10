@@ -4,7 +4,7 @@
     function $(id) { return document.getElementById(id); }
 
     if (S.serverName) document.title = 'Forgot your ' + S.serverName + ' password?';
-    $('Minutes').textContent = S.minutes || 60;
+    $('Minutes').textContent = S.minutes || 30;
     if (!S.enabled) {
         $('Form').classList.add('ar-hidden');
         $('Intro').classList.add('ar-hidden');
@@ -37,7 +37,7 @@
             .catch(function (x) {
                 $('Error').textContent = x.message;
                 btn.disabled = false;
-                btn.textContent = 'Email me a temporary password';
+                btn.textContent = 'Email me a reset link';
             });
     });
 })();

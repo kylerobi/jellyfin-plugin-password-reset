@@ -2,12 +2,12 @@
 
 Replaces Jellyfin's "Forgot password" screen with a proper email reset.
 
-- **Forgot password** on the sign-in page opens a reset page. People enter their username or email address and get a **single-use temporary password** by email. The page never says whether an account exists.
-- **Choose a new password:** after signing in with the temporary password, people must choose a new one before they can carry on. A live checklist shows your rules as they type.
+- **Forgot password** on the sign-in page opens a reset page. People enter their username or email address and get a **single-use reset link** by email (it works for 30 minutes by default). The page never says whether an account exists.
+- **Choose a new password:** the link opens a page where people choose a new password. A live checklist shows your rules as they type.
 - **Your password rules:** minimum length, capital and lowercase letters, numbers, symbols, no username in the password, and a block on very common passwords. Optionally checked on every password change in Jellyfin too (profile page and Dashboard → Users).
 - **Email addresses:** Jellyfin has no email field, so the plugin looks in order at the address saved in the plugin, the one given when the person requested their account with the [Account Requests](https://github.com/kylerobi/jellyfin-plugin-account-requests) plugin, then their **Seerr / Jellyseerr** account.
 - **Asks for missing emails:** anyone with no address is asked to add one after they sign in.
-- **Dashboard page:** every user's email and where it came from, set or change addresses, send a reset email, cancel a reset. Mail server and Seerr settings can be copied from Account Requests in one click.
+- **Dashboard page:** every user's email and where it came from, set or change addresses, send a reset link, cancel a reset. Mail server and Seerr settings can be copied from Account Requests in one click.
 
 Requires **Jellyfin 12**. No other plugins are needed.
 
@@ -21,16 +21,17 @@ Requires **Jellyfin 12**. No other plugins are needed.
 
 ## How it works
 
-- **Nobody can be locked out by someone else.** Asking for a reset doesn't change anything: the current password keeps working. Only when someone signs in with the emailed temporary password does it become the account's password, and it can't be used again after that. Unused temporary passwords expire (60 minutes by default).
-- Only a salted hash of the temporary password is kept, in `plugins/configurations/PasswordReset/users.json`, together with any email addresses saved in the plugin.
-- The reset page is at `/PasswordReset/Forgot`, so you can share the link directly.
+- **Nobody can be locked out by someone else.** Asking for a reset doesn't change anything: the current password keeps working until a new one is chosen from the link. A link works once, and asking again replaces the previous link.
+- Set **Public Jellyfin address** on the Reset tab (e.g. `https://jellyfin.example.com`) so links in emails always point at the address people use. Left blank, links use the address the reset was asked for on.
+- The link's token comes after `#`, so it never reaches the server's logs or a reverse proxy. Only a SHA-256 hash of it is kept, in `plugins/configurations/PasswordReset/users.json`, together with any email addresses saved in the plugin.
+- The page to ask for a reset is at `/PasswordReset/Forgot`, so you can share it directly.
 - Administrators can't reset by email unless you allow it. Disabled accounts and accounts that sign in through LDAP or SSO are never reset.
-- Requests are limited per IP address and per account, and a new password can't be the temporary one. Other devices are signed out once the new password is chosen (can be switched off).
-- The prompts are added to Jellyfin's web client (and the apps built on it, such as Jellyfin for Android and the desktop apps). Apps with their own sign-in screen (Infuse, Swiftfin, TV apps) still accept the temporary password, and the person is asked for a new password next time they open Jellyfin in a browser.
+- Requests are limited per IP address and per account. All devices are signed out once the new password is chosen (can be switched off).
+- The reset itself happens in a browser, so it works whatever app people normally use. The "Forgot password" redirect and the "add your email" prompt are added to Jellyfin's web client (and the apps built on it, such as Jellyfin for Android and the desktop apps); apps with their own sign-in screen (Infuse, Swiftfin, TV apps) don't show them, so share the `/PasswordReset/Forgot` link with those users.
 
 ### Email
 
-Port 587 with STARTTLS works with most providers (Gmail, iCloud, Outlook, Fastmail); port 465 isn't supported. Use an app password where your provider needs one. The email's subject and message can be edited, with placeholders `{username}`, `{password}`, `{minutes}`, `{serverName}` and `{loginUrl}`.
+Port 587 with STARTTLS works with most providers (Gmail, iCloud, Outlook, Fastmail); port 465 isn't supported. Use an app password where your provider needs one. The email's subject and message can be edited, with placeholders `{username}`, `{resetUrl}`, `{minutes}`, `{serverName}` and `{loginUrl}`. Emails edited in version 0.1.0.x (which sent temporary passwords) are switched to the new default, since they have no link.
 
 ### Seerr
 

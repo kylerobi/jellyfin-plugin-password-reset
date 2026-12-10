@@ -7,8 +7,8 @@ using MediaBrowser.Model.Serialization;
 namespace Jellyfin.Plugin.PasswordReset;
 
 /// <summary>
-/// Replaces Jellyfin's "Forgot password" screen: people get a single-use temporary password by email, then choose a new
-/// password that meets the administrator's rules.
+/// Replaces Jellyfin's "Forgot password" screen: people get a single-use reset link by email, which opens a page where they
+/// choose a new password that meets the administrator's rules.
 /// </summary>
 public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
 {
@@ -18,13 +18,32 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
         : base(applicationPaths, xmlSerializer)
     {
         Instance = this;
+        MigrateEmailTemplate();
     }
 
     public static Plugin? Instance { get; private set; }
 
+    /// <summary>Version 0.1.0.x emailed a temporary password. Its email template has no reset link, so swap in the new default.</summary>
+    private void MigrateEmailTemplate()
+    {
+        var c = Configuration;
+        if ((c.ResetBody ?? string.Empty).Contains("{resetUrl}", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        c.ResetBody = PluginConfiguration.DefaultBody;
+        if (string.IsNullOrWhiteSpace(c.ResetSubject) || c.ResetSubject.Contains("temporary", StringComparison.OrdinalIgnoreCase))
+        {
+            c.ResetSubject = PluginConfiguration.DefaultSubject;
+        }
+
+        SaveConfiguration();
+    }
+
     public override string Name => "Password Reset";
 
-    public override string Description => "Emails people a temporary password when they forget theirs, then has them choose a new one that meets your rules.";
+    public override string Description => "Emails people a reset link when they forget their password. The link opens a page where they choose a new one that meets your rules.";
 
     public override Guid Id => Guid.Parse(PluginGuid);
 

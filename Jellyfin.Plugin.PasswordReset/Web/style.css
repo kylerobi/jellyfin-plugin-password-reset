@@ -71,3 +71,8 @@ button:disabled { opacity: .6; cursor: default; }
 .ar-dots span.on { background: var(--accent); }
 @media (max-width: 480px) { .ar-row { flex-direction: column; gap: 0; } .ar-card { padding: 22px 18px; } }
 .ar-captcha { margin: .4em 0 .2em; min-height: 65px; display: flex; justify-content: center; }
+ul.pr-rules { list-style: none; margin: -.4em 0 1em; padding: 0; font-size: .88em; }
+ul.pr-rules li { color: var(--muted); margin: .15em 0; }
+ul.pr-rules li::before { content: "\25CB"; display: inline-block; width: 1.4em; }
+ul.pr-rules li.ok { color: var(--ok); }
+ul.pr-rules li.ok::before { content: "\2713"; }

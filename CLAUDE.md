@@ -1,6 +1,6 @@
 # Working on this repository
 
-Jellyfin plugin (C#, `Jellyfin.Plugin.PasswordReset/`) that replaces the "Forgot password" screen with email reset: a single-use temporary password by email, then a forced new password that meets the administrator's rules. Targets **Jellyfin 12 / .NET 10 only**. See README.md for setup and behaviour.
+Jellyfin plugin (C#, `Jellyfin.Plugin.PasswordReset/`) that replaces the "Forgot password" screen with email reset: a single-use reset link by email that opens a page to choose a new password meeting the administrator's rules. Targets **Jellyfin 12 / .NET 10 only**. See README.md for setup and behaviour.
 
 ## Test builds before pull requests
 
@@ -53,7 +53,8 @@ To install a test build by hand:
 ## How it hooks into Jellyfin
 
 - `WebHooks` is registered as an `IStartupFilter`, so it runs before Jellyfin's `app.Map(baseUrl)`: request paths still include the base URL.
-- It swaps in a temporary password on `POST /Users/AuthenticateByName`, checks the rules on `POST /Users/{id}/Password` and `POST /Users/Password`, and adds `client.js` to `/web/` and `/web/index.html` (stripping `Accept-Encoding` and cache headers so the HTML can be edited). Any failure there must fall through to Jellyfin's own handling.
+- It checks the rules on `POST /Users/{id}/Password` and `POST /Users/Password`, and adds `client.js` to `/web/` and `/web/index.html` (stripping `Accept-Encoding` and cache headers so the HTML can be edited). Any failure there must fall through to Jellyfin's own handling.
+- Reset links are `/PasswordReset/Reset#<token>`; the page posts the token to `Reset/Check` and `Reset/Complete`. Version 0.1.0.x sent temporary passwords instead; `TempHash`/`MustChangePassword` and the client's new-password prompt are only kept for those.
 - Jellyfin's own source isn't reachable from Claude sessions; decompile the DLLs from the `jellyfin/jellyfin` image with `ilspycmd` to check behaviour.
 
 ## Releases

@@ -12,20 +12,19 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Let administrator accounts reset their password by email too.</summary>
     public bool AllowAdmins { get; set; }
 
-    public int TempPasswordLength { get; set; } = 12;
-
-    public int TempPasswordMinutes { get; set; } = 60;
+    /// <summary>Minutes a reset link works for.</summary>
+    public int LinkMinutes { get; set; } = 30;
 
     /// <summary>Reset requests per hour from one IP address (0 = no limit).</summary>
     public int MaxRequestsPerHour { get; set; } = 5;
 
-    /// <summary>Minutes before another temporary password can be sent to the same account.</summary>
+    /// <summary>Minutes before another reset link can be sent to the same account.</summary>
     public int ResendMinutes { get; set; } = 2;
 
     /// <summary>Sign the person out everywhere else once they choose their new password.</summary>
     public bool SignOutOtherDevices { get; set; } = true;
 
-    /// <summary>The address people open Jellyfin on, for the link in the email. Blank = the address the request came in on.</summary>
+    /// <summary>The address people open Jellyfin on, used for the reset link. Blank = the address the request came in on.</summary>
     public string PublicUrl { get; set; } = string.Empty;
 
     // ---- Email addresses ----
@@ -78,13 +77,16 @@ public class PluginConfiguration : BasePluginConfiguration
 
     public string SmtpFromName { get; set; } = "Jellyfin";
 
-    public string ResetSubject { get; set; } = "Your temporary {serverName} password";
+    public string ResetSubject { get; set; } = DefaultSubject;
 
-    public string ResetBody { get; set; } =
+    public string ResetBody { get; set; } = DefaultBody;
+
+    public const string DefaultSubject = "Reset your {serverName} password";
+
+    public const string DefaultBody =
         "<p>Hi {username},</p>\n" +
         "<p>Someone (hopefully you) asked to reset the password for your {serverName} account.</p>\n" +
-        "<p>Your temporary password is:</p>\n" +
-        "<p style=\"font-size:1.4em;font-family:monospace;letter-spacing:.08em\"><strong>{password}</strong></p>\n" +
-        "<p>It works once and expires in {minutes} minutes. Sign in with it at <a href=\"{loginUrl}\">{loginUrl}</a>, then choose a new password.</p>\n" +
+        "<p><a href=\"{resetUrl}\" style=\"display:inline-block;padding:.7em 1.3em;background:#00a4dc;color:#fff;border-radius:6px;text-decoration:none;font-weight:600\">Choose a new password</a></p>\n" +
+        "<p>The link works once and expires in {minutes} minutes. If the button doesn't work, copy this address into your browser:<br><a href=\"{resetUrl}\">{resetUrl}</a></p>\n" +
         "<p>If you didn't ask for this, ignore this email. Your current password keeps working.</p>";
 }

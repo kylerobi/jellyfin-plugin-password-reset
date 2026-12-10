@@ -68,31 +68,31 @@
                     <input is="emby-checkbox" type="checkbox" data-key="Enabled" />
                     <span>Use email reset for "Forgot password" on the sign-in page</span>
                 </label>
-                <div class="pr-more">The "Forgot password" button on the sign-in page opens this plugin's reset page instead of Jellyfin's, which only works on your home network and writes a PIN to a file on the server. The person enters their username or email and gets a temporary password by email. The page never says whether an account exists. Their current password keeps working until they sign in with the temporary one, so nobody can lock someone out by asking for resets.</div>
+                <div class="pr-more">The "Forgot password" button on the sign-in page opens this plugin's reset page instead of Jellyfin's, which only works on your home network and writes a PIN to a file on the server. The person enters their username or email and gets a link by email. The link opens a page where they choose a new password that meets your rules. The page never says whether an account exists. Their current password keeps working until they choose a new one, so nobody can lock someone out by asking for resets.</div>
                 <div class="inputContainer">
                     <input is="emby-input" type="text" id="ForgotUrl" label="Reset page address" readonly />
                     <div class="fieldDescription">You can also share this link directly.</div>
                 </div>
+                <div class="inputContainer">
+                    <input is="emby-input" type="text" data-key="PublicUrl" id="PublicUrl" label="Public Jellyfin address for the link" placeholder="https://jellyfin.example.com" />
+                    <div class="fieldDescription">The address people open Jellyfin on. The reset link in the email starts with it.</div>
+                    <div class="fieldDescription pr-err" id="PublicUrlWarn"></div>
+                    <div class="pr-more">For example https://jellyfin.example.com, with your base URL on the end if you use one (https://example.com/jellyfin). If you leave it blank, the link uses the address the reset was asked for on. That's fine when everyone uses the same address, but a reset you send from the Users tab on your home network would then get a link that only works at home.</div>
+                </div>
                 <div class="pr-grid">
-                    <div class="inputContainer"><input is="emby-input" type="number" min="5" max="10080" data-key="TempPasswordMinutes" label="Temporary password lasts (minutes)" /></div>
-                    <div class="inputContainer"><input is="emby-input" type="number" min="8" max="64" data-key="TempPasswordLength" label="Temporary password length" /></div>
+                    <div class="inputContainer"><input is="emby-input" type="number" min="5" max="1440" data-key="LinkMinutes" label="Reset link works for (minutes)" /></div>
                     <div class="inputContainer"><input is="emby-input" type="number" min="0" max="100" data-key="MaxRequestsPerHour" label="Requests per hour from one IP (0 = no limit)" /></div>
                     <div class="inputContainer"><input is="emby-input" type="number" min="0" max="1440" data-key="ResendMinutes" label="Minutes between emails to one account" /></div>
                 </div>
                 <label class="checkboxContainer">
                     <input is="emby-checkbox" type="checkbox" data-key="SignOutOtherDevices" />
-                    <span>Sign out other devices once a new password is chosen</span>
+                    <span>Sign out all devices once a new password is chosen</span>
                 </label>
                 <label class="checkboxContainer">
                     <input is="emby-checkbox" type="checkbox" data-key="AllowAdmins" />
                     <span>Let administrators reset their password by email too</span>
                 </label>
                 <div class="pr-more">Off by default, so a stolen inbox can't take over an administrator account. Accounts that sign in through LDAP or SSO can never be reset here.</div>
-                <div class="inputContainer">
-                    <input is="emby-input" type="text" data-key="PublicUrl" label="Public Jellyfin address" placeholder="https://jellyfin.example.com" />
-                    <div class="fieldDescription">Used for the sign-in link in the email.</div>
-                    <div class="pr-more">The address people open Jellyfin on. Leave it blank to use the address the reset was requested on.</div>
-                </div>
 
                 <h2 class="sectionTitle">Email addresses</h2>
                 <label class="checkboxContainer">
@@ -146,11 +146,12 @@
                 <button is="emby-button" type="button" id="TestEmailBtn" class="raised emby-button"><span>Save and send test</span></button>
                 <div class="pr-msg" id="EmailMsg"></div>
 
-                <h2 class="sectionTitle">Temporary password email</h2>
+                <h2 class="sectionTitle">Reset email</h2>
                 <div class="inputContainer"><input is="emby-input" type="text" data-key="ResetSubject" label="Subject" /></div>
                 <div class="inputContainer"><label class="inputLabel">Message (HTML)</label><textarea class="pr-code" data-key="ResetBody" rows="9"></textarea></div>
-                <div class="fieldDescription">Placeholders like {password} and {username} are filled in.</div>
-                <div class="pr-more">{username}: their username. {password}: the temporary password. {minutes}: how long it lasts. {serverName}: your server's name. {loginUrl}: the sign-in page. Keep {password} in the message, or people won't get their temporary password.</div>
+                <div class="fieldDescription">Placeholders like {resetUrl} and {username} are filled in.</div>
+                <div class="pr-more">{username}: their username. {resetUrl}: the reset link. {minutes}: how long the link works. {serverName}: your server's name. {loginUrl}: the sign-in page. Keep {resetUrl} in the message, or people can't reset their password.</div>
+                <button is="emby-button" type="button" id="DefaultTemplateBtn" class="raised emby-button"><span>Use the default email</span></button>
             </div>
 
             <!-- ============ Seerr ============ -->
@@ -227,7 +228,7 @@
 
             function row(u) {
                 var status = '';
-                if (u.tempPending) status += '<span class="pr-pill wait" title="Expires ' + esc(new Date(u.tempExpiresUtc).toLocaleString()) + '">Temporary password sent</span>';
+                if (u.linkPending) status += '<span class="pr-pill wait" title="Expires ' + esc(new Date(u.linkExpiresUtc).toLocaleString()) + '">Reset link sent</span>';
                 if (u.mustChangePassword) status += '<span class="pr-pill must">Must choose a new password</span>';
                 if (!u.email && !u.cantReset) status += '<span class="pr-pill none">No email</span>';
                 if (u.cantReset) status += '<span class="fieldDescription" style="display:block">Can\'t reset: ' + esc(u.cantReset) + '</span>';
@@ -238,8 +239,8 @@
                     '<td>' + status + '</td>' +
                     '<td>' +
                         '<button is="emby-button" type="button" class="raised emby-button pr-save-email"><span>Save email</span></button>' +
-                        (u.cantReset || !u.email ? '' : '<button is="emby-button" type="button" class="raised emby-button pr-send"><span>Send reset email</span></button>') +
-                        (u.tempPending || u.mustChangePassword ? '<button is="emby-button" type="button" class="raised emby-button pr-cancel"><span>Cancel reset</span></button>' : '') +
+                        (u.cantReset || !u.email ? '' : '<button is="emby-button" type="button" class="raised emby-button pr-send"><span>Send reset link</span></button>') +
+                        (u.linkPending || u.mustChangePassword ? '<button is="emby-button" type="button" class="raised emby-button pr-cancel"><span>Cancel reset</span></button>' : '') +
                         '<div class="pr-row-msg"></div>' +
                     '</td></tr>';
             }
@@ -326,12 +327,25 @@
             }
 
             // ---------- settings ----------
+            function warnPublicUrl() {
+                $('PublicUrlWarn').textContent = $('PublicUrl').value.trim() ? '' : 'Not set: links use whatever address the reset was asked for on.';
+            }
+            $('PublicUrl').addEventListener('input', warnPublicUrl);
+
+            $('DefaultTemplateBtn').addEventListener('click', function () {
+                api('GET', 'PasswordReset/Email/Default').then(function (d) {
+                    page.querySelector('[data-key="ResetSubject"]').value = d.subject;
+                    page.querySelector('[data-key="ResetBody"]').value = d.body;
+                });
+            });
+
             function fill() {
                 all('[data-key]').forEach(function (el) {
                     var v = config[el.getAttribute('data-key')];
                     if (el.type === 'checkbox') el.checked = !!v;
                     else el.value = v == null ? '' : v;
                 });
+                warnPublicUrl();
             }
 
             function collect() {

@@ -11,21 +11,20 @@
   <main class="ar-card">
     <div id="Ask">
       <h1>Forgot your password?</h1>
-      <p class="ar-sub" id="Intro">Enter your username or email address. We'll email you a temporary password.</p>
+      <p class="ar-sub" id="Intro">Enter your username or email address. We'll email you a link to choose a new password.</p>
       <div id="Off" class="ar-hidden"><p>Password reset by email is turned off on this server. Ask the server owner for help.</p></div>
       <form id="Form" novalidate autocomplete="on">
         <label><span>Username or email</span><input type="text" id="Identifier" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254" required></label>
         <div class="ar-error" id="Error" role="alert"></div>
-        <div class="ar-actions"><button type="submit" class="primary" id="SendBtn">Email me a temporary password</button></div>
+        <div class="ar-actions"><button type="submit" class="primary" id="SendBtn">Email me a reset link</button></div>
       </form>
     </div>
 
     <div id="Done" class="ar-done ar-hidden">
       <div class="ar-icon">✉</div>
       <h2>Check your email</h2>
-      <p>If that account has an email address, a temporary password is on its way. It works once and expires in <span id="Minutes">60</span> minutes.</p>
-      <p>Sign in with it, then you'll choose a new password.</p>
-      <p class="ar-hint">Nothing after a few minutes? Check your spam folder, or ask the server owner. Your current password still works until you use the temporary one.</p>
+      <p>If that account has an email address, a reset link is on its way. Open it to choose a new password. It works once and expires in <span id="Minutes">30</span> minutes.</p>
+      <p class="ar-hint">Nothing after a few minutes? Check your spam folder, or ask the server owner. Your current password keeps working until you choose a new one.</p>
       <p><a class="ar-btn" id="SignInBtn" href="../web/#/login">Go to sign in</a></p>
     </div>
 

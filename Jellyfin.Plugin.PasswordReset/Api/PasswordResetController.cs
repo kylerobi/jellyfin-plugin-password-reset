@@ -38,6 +38,8 @@ public class PasswordResetController : ControllerBase
 
     private static PluginConfiguration Config => Plugin.Instance!.Configuration;
 
+    private string Address => HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
     private string FallbackBase => $"{Request.Scheme}://{Request.Host}{Request.PathBase}";
 
     private Guid? CurrentUserId => Guid.TryParse(User.FindFirst("Jellyfin-UserId")?.Value, out var id) ? id : null;
@@ -61,12 +63,52 @@ public class PasswordResetController : ControllerBase
     public IActionResult Forgot()
     {
         var c = Config;
-        var settings = new { enabled = c.Enabled, serverName = _reset.ServerName, minutes = Math.Clamp(c.TempPasswordMinutes, 5, 7 * 24 * 60) };
-        var html = ReadResource("forgot.html").Replace("/*SETTINGS*/null", JsonSerializer.Serialize(settings, WebJson), StringComparison.Ordinal);
-        Response.Headers.CacheControl = "no-store";
-        Response.Headers["X-Frame-Options"] = "DENY";
-        Response.Headers["Referrer-Policy"] = "same-origin";
-        return Content(html, "text/html; charset=utf-8");
+        return Page("forgot.html", new { enabled = c.Enabled, serverName = _reset.ServerName, minutes = ResetService.LinkMinutes(c) });
+    }
+
+    /// <summary>The page the emailed link opens. The token is after the # in the link, so the page's script sends it.</summary>
+    [HttpGet("Reset")]
+    [AllowAnonymous]
+    [Produces(MediaTypeNames.Text.Html)]
+    public IActionResult ResetPage()
+    {
+        var c = Config;
+        return Page("reset.html", new { serverName = _reset.ServerName, rules = PasswordRules.Describe(c), minutes = ResetService.LinkMinutes(c), signsOut = c.SignOutOtherDevices });
+    }
+
+    /// <summary>Whether a reset link is still good, and whose it is.</summary>
+    [HttpPost("Reset/Check")]
+    [AllowAnonymous]
+    [Consumes(MediaTypeNames.Application.Json)]
+    public IActionResult CheckLink([FromBody] TokenBody body)
+    {
+        if (!_throttle.TryCount("link:" + Address, 60))
+        {
+            return StatusCode(429, new { error = "Too many attempts from your network. Please try again in an hour." });
+        }
+
+        var user = _reset.FindByToken(body.Token);
+        return user is null ? Ok(new { valid = false }) : Ok(new { valid = true, username = user.Username });
+    }
+
+    /// <summary>Sets the new password from a reset link.</summary>
+    [HttpPost("Reset/Complete")]
+    [AllowAnonymous]
+    [Consumes(MediaTypeNames.Application.Json)]
+    public async Task<IActionResult> CompleteReset([FromBody] CompleteBody body)
+    {
+        if (!_throttle.TryCount("link:" + Address, 60))
+        {
+            return StatusCode(429, new { error = "Too many attempts from your network. Please try again in an hour." });
+        }
+
+        var problems = await _reset.CompleteAsync(body.Token, body.Password, body.Confirm).ConfigureAwait(false);
+        if (problems is null)
+        {
+            return BadRequest(new { error = "This reset link has expired or was already used. Ask for a new one.", expired = true });
+        }
+
+        return problems.Count == 0 ? Ok(new { ok = true }) : BadRequest(new { error = string.Join(" ", problems), problems });
     }
 
     [HttpGet("Assets/{name}")]
@@ -75,7 +117,7 @@ public class PasswordResetController : ControllerBase
     {
         var type = name switch
         {
-            "forgot.js" => "text/javascript",
+            "forgot.js" or "reset.js" => "text/javascript",
             "style.css" => "text/css",
             _ => null
         };
@@ -88,7 +130,7 @@ public class PasswordResetController : ControllerBase
         return Content(ReadResource(name), type + "; charset=utf-8");
     }
 
-    /// <summary>Emails a temporary password. The answer is the same whether or not the account exists.</summary>
+    /// <summary>Emails a reset link. The answer is the same whether or not the account exists.</summary>
     [HttpPost("Request")]
     [AllowAnonymous]
     [Consumes(MediaTypeNames.Application.Json)]
@@ -105,8 +147,7 @@ public class PasswordResetController : ControllerBase
             return BadRequest(new { error = "Enter your username or email address." });
         }
 
-        var address = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
-        if (!_throttle.TryCount(address, c.MaxRequestsPerHour))
+        if (!_throttle.TryCount(Address, c.MaxRequestsPerHour))
         {
             return StatusCode(429, new { error = "Too many reset requests from your network. Please try again in an hour." });
         }
@@ -208,7 +249,7 @@ public class PasswordResetController : ControllerBase
         {
             emails.TryGetValue(u.Id, out var found);
             var r = _store.Get(u.Id);
-            var pending = r?.TempHash is not null && r.TempExpiresUtc is DateTime e && e > DateTime.UtcNow;
+            var pending = r?.TokenHash is not null && r.TokenExpiresUtc is DateTime e && e > DateTime.UtcNow;
             return new
             {
                 id = u.Id,
@@ -216,8 +257,8 @@ public class PasswordResetController : ControllerBase
                 email = found?.Email,
                 source = (found?.Source ?? EmailSource.None).ToString(),
                 ownEmail = r?.Email,
-                tempPending = pending,
-                tempExpiresUtc = pending ? r!.TempExpiresUtc : null,
+                linkPending = pending,
+                linkExpiresUtc = pending ? r!.TokenExpiresUtc : null,
                 mustChangePassword = r?.MustChangePassword == true,
                 cantReset = _reset.Ineligible(c, u)
             };
@@ -255,7 +296,7 @@ public class PasswordResetController : ControllerBase
         try
         {
             var to = await _reset.AdminSendAsync(id, FallbackBase, ct).ConfigureAwait(false);
-            return Ok(new { message = $"Sent a temporary password to {to}." });
+            return Ok(new { message = $"Sent a reset link to {to}." });
         }
         catch (KeyNotFoundException ex)
         {
@@ -312,6 +353,10 @@ public class PasswordResetController : ControllerBase
         }
     }
 
+    [HttpGet("Email/Default")]
+    [Authorize(Policy = "RequiresElevation")]
+    public IActionResult DefaultEmail() => Ok(new { subject = PluginConfiguration.DefaultSubject, body = PluginConfiguration.DefaultBody });
+
     /// <summary>The mail server and Seerr settings saved in the Account Requests plugin, to copy into this one.</summary>
     [HttpGet("Import/AccountRequests")]
     [Authorize(Policy = "RequiresElevation")]
@@ -347,6 +392,15 @@ public class PasswordResetController : ControllerBase
         }
     }
 
+    private ContentResult Page(string resource, object settings)
+    {
+        var html = ReadResource(resource).Replace("/*SETTINGS*/null", JsonSerializer.Serialize(settings, WebJson), StringComparison.Ordinal);
+        Response.Headers.CacheControl = "no-store";
+        Response.Headers["X-Frame-Options"] = "DENY";
+        Response.Headers["Referrer-Policy"] = "no-referrer";
+        return Content(html, "text/html; charset=utf-8");
+    }
+
     private static string ReadResource(string name)
     {
         var asm = Assembly.GetExecutingAssembly();
@@ -360,6 +414,20 @@ public class PasswordResetController : ControllerBase
 public class ResetBody
 {
     public string? Identifier { get; set; }
+}
+
+public class TokenBody
+{
+    public string? Token { get; set; }
+}
+
+public class CompleteBody
+{
+    public string? Token { get; set; }
+
+    public string? Password { get; set; }
+
+    public string? Confirm { get; set; }
 }
 
 public class NewPasswordBody

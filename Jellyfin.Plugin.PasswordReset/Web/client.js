@@ -1,6 +1,7 @@
 /* Password Reset plugin: added to Jellyfin's web client by the plugin.
    - Sends the sign-in page's "Forgot password" button to the plugin's reset page.
-   - After sign-in, asks for a new password (after a temporary one) or an email address, when the server says so. */
+   - After sign-in, asks for an email address when the server has none (and, for resets from version 0.1.0.x,
+     for a new password after a temporary one). */
 (function () {
     'use strict';
     if (window.__passwordResetLoaded) return;
@@ -205,7 +206,7 @@
     function showEmail(me, note) {
         var el = open(
             '<h2>Add your email address</h2>' +
-            '<p class="pr-sub">' + (note ? esc(note) + ' ' : '') + esc(me.serverName || 'Jellyfin') + ' uses it to send you a temporary password if you ever forget yours. It isn’t shared or used for anything else.</p>' +
+            '<p class="pr-sub">' + (note ? esc(note) + ' ' : '') + esc(me.serverName || 'Jellyfin') + ' uses it to send you a reset link if you ever forget your password. It isn’t shared or used for anything else.</p>' +
             '<form id="prEmailForm" autocomplete="on" novalidate>' +
             '<label><span>Email</span><input type="email" id="prEmail" name="email" autocomplete="email" inputmode="email" maxlength="254" required></label>' +
             '<label><span>Confirm email</span><input type="email" id="prEmail2" name="email-confirm" autocomplete="off" inputmode="email" maxlength="254" required></label>' +

@@ -4,7 +4,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.PasswordReset.Data;
 
-/// <summary>What the plugin keeps for one Jellyfin user. Passwords are never stored, only a hash of the temporary one.</summary>
+/// <summary>What the plugin keeps for one Jellyfin user. Passwords are never stored; reset links are kept only as a hash.</summary>
 public class UserRecord
 {
     public Guid UserId { get; set; }
@@ -14,7 +14,14 @@ public class UserRecord
 
     public DateTime? EmailUpdatedUtc { get; set; }
 
-    /// <summary>PBKDF2 hash of the temporary password waiting to be used.</summary>
+    /// <summary>SHA-256 of the reset link's token while it's waiting to be used.</summary>
+    public string? TokenHash { get; set; }
+
+    public DateTime? TokenSentUtc { get; set; }
+
+    public DateTime? TokenExpiresUtc { get; set; }
+
+    /// <summary>Hash of a temporary password from version 0.1.0.x (before reset links). Only kept so its forced change still works.</summary>
     public string? TempHash { get; set; }
 
     public string? TempSalt { get; set; }
@@ -23,7 +30,7 @@ public class UserRecord
 
     public DateTime? TempExpiresUtc { get; set; }
 
-    /// <summary>Set when the person signed in with a temporary password and hasn't chosen a new one yet.</summary>
+    /// <summary>Set by version 0.1.0.x when the person signed in with a temporary password and hasn't chosen a new one yet.</summary>
     public bool MustChangePassword { get; set; }
 
     public DateTime? TempUsedUtc { get; set; }
