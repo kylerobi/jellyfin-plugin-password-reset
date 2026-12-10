@@ -1,0 +1,382 @@
+using System.Net.Mime;
+using System.Reflection;
+using System.Text.Json;
+using System.Xml.Linq;
+using Jellyfin.Plugin.PasswordReset.Configuration;
+using Jellyfin.Plugin.PasswordReset.Data;
+using Jellyfin.Plugin.PasswordReset.Services;
+using MediaBrowser.Controller.Library;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Jellyfin.Plugin.PasswordReset.Api;
+
+[ApiController]
+[Route("PasswordReset")]
+public class PasswordResetController : ControllerBase
+{
+    private static readonly JsonSerializerOptions WebJson = new(JsonSerializerDefaults.Web);
+
+    private readonly ResetService _reset;
+    private readonly EmailLookup _emails;
+    private readonly UserStore _store;
+    private readonly Throttle _throttle;
+    private readonly SeerrClient _seerr;
+    private readonly Mailer _mailer;
+    private readonly IUserManager _users;
+
+    public PasswordResetController(ResetService reset, EmailLookup emails, UserStore store, Throttle throttle, SeerrClient seerr, Mailer mailer, IUserManager users)
+    {
+        _reset = reset;
+        _emails = emails;
+        _store = store;
+        _throttle = throttle;
+        _seerr = seerr;
+        _mailer = mailer;
+        _users = users;
+    }
+
+    private static PluginConfiguration Config => Plugin.Instance!.Configuration;
+
+    private string FallbackBase => $"{Request.Scheme}://{Request.Host}{Request.PathBase}";
+
+    private Guid? CurrentUserId => Guid.TryParse(User.FindFirst("Jellyfin-UserId")?.Value, out var id) ? id : null;
+
+    // ---------------- Public ----------------
+
+    /// <summary>The script the plugin adds to the web client.</summary>
+    [HttpGet("client.js")]
+    [AllowAnonymous]
+    public IActionResult Client()
+    {
+        var settings = JsonSerializer.Serialize(new { enabled = Config.Enabled, baseUrl = _reset.BaseUrl }, WebJson);
+        Response.Headers.CacheControl = "no-cache";
+        return Content("window.PasswordResetSettings = " + settings + ";\n" + ReadResource("client.js"), "text/javascript; charset=utf-8");
+    }
+
+    /// <summary>The "Forgot your password?" page.</summary>
+    [HttpGet("Forgot")]
+    [AllowAnonymous]
+    [Produces(MediaTypeNames.Text.Html)]
+    public IActionResult Forgot()
+    {
+        var c = Config;
+        var settings = new { enabled = c.Enabled, serverName = _reset.ServerName, minutes = Math.Clamp(c.TempPasswordMinutes, 5, 7 * 24 * 60) };
+        var html = ReadResource("forgot.html").Replace("/*SETTINGS*/null", JsonSerializer.Serialize(settings, WebJson), StringComparison.Ordinal);
+        Response.Headers.CacheControl = "no-store";
+        Response.Headers["X-Frame-Options"] = "DENY";
+        Response.Headers["Referrer-Policy"] = "same-origin";
+        return Content(html, "text/html; charset=utf-8");
+    }
+
+    [HttpGet("Assets/{name}")]
+    [AllowAnonymous]
+    public IActionResult Asset([FromRoute] string name)
+    {
+        var type = name switch
+        {
+            "forgot.js" => "text/javascript",
+            "style.css" => "text/css",
+            _ => null
+        };
+        if (type is null)
+        {
+            return NotFound();
+        }
+
+        Response.Headers.CacheControl = "no-cache";
+        return Content(ReadResource(name), type + "; charset=utf-8");
+    }
+
+    /// <summary>Emails a temporary password. The answer is the same whether or not the account exists.</summary>
+    [HttpPost("Request")]
+    [AllowAnonymous]
+    [Consumes(MediaTypeNames.Application.Json)]
+    public async Task<IActionResult> RequestReset([FromBody] ResetBody body, CancellationToken ct)
+    {
+        var c = Config;
+        if (!c.Enabled)
+        {
+            return BadRequest(new { error = "Password reset by email is turned off on this server. Ask the server owner for help." });
+        }
+
+        if (string.IsNullOrWhiteSpace(body.Identifier))
+        {
+            return BadRequest(new { error = "Enter your username or email address." });
+        }
+
+        var address = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        if (!_throttle.TryCount(address, c.MaxRequestsPerHour))
+        {
+            return StatusCode(429, new { error = "Too many reset requests from your network. Please try again in an hour." });
+        }
+
+        await _reset.RequestAsync(body.Identifier, FallbackBase, ct).ConfigureAwait(false);
+        return Ok(new { ok = true });
+    }
+
+    // ---------------- Signed-in person ----------------
+
+    /// <summary>What the web client should ask the signed-in person for, if anything.</summary>
+    [HttpGet("Me")]
+    [Authorize]
+    public async Task<IActionResult> Me(CancellationToken ct)
+    {
+        var c = Config;
+        var id = CurrentUserId;
+        var user = id is Guid uid ? _users.GetUserById(uid) : null;
+        if (user is null)
+        {
+            return Ok(new { mustChangePassword = false, needsEmail = false });
+        }
+
+        var record = _store.Get(user.Id);
+        var needsEmail = false;
+        if (c.RequireEmailAtLogin && _reset.Ineligible(c, user) is null)
+        {
+            var found = await _emails.FindAsync(c, user.Id, ct).ConfigureAwait(false);
+            // Source Seerr with no address means Seerr couldn't be reached; don't nag then.
+            needsEmail = found.Email is null && found.Source != EmailSource.Seerr;
+        }
+
+        return Ok(new
+        {
+            username = user.Username,
+            serverName = _reset.ServerName,
+            mustChangePassword = record?.MustChangePassword == true,
+            needsEmail,
+            rules = PasswordRules.Describe(c)
+        });
+    }
+
+    [HttpPost("Me/Password")]
+    [Authorize]
+    public async Task<IActionResult> ChoosePassword([FromBody] NewPasswordBody body)
+    {
+        if (CurrentUserId is not Guid id || _store.Get(id)?.MustChangePassword != true)
+        {
+            return BadRequest(new { error = "There's no password reset waiting for this account. Change your password from your profile instead." });
+        }
+
+        var problems = await _reset.ChooseNewPasswordAsync(id, body.Password, body.Confirm, User.FindFirst("Jellyfin-Token")?.Value).ConfigureAwait(false);
+        return problems.Count == 0 ? Ok(new { ok = true }) : BadRequest(new { error = string.Join(" ", problems), problems });
+    }
+
+    [HttpPost("Me/Email")]
+    [Authorize]
+    public IActionResult SetMyEmail([FromBody] EmailBody body)
+    {
+        if (CurrentUserId is not Guid id)
+        {
+            return Unauthorized();
+        }
+
+        var email = (body.Email ?? string.Empty).Trim();
+        if (!EmailLookup.LooksLikeEmail(email))
+        {
+            return BadRequest(new { error = "Enter a valid email address, like name@example.com." });
+        }
+
+        if (!string.Equals(email, (body.Confirm ?? string.Empty).Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            return BadRequest(new { error = "The two email addresses don't match." });
+        }
+
+        _store.Update(id, r =>
+        {
+            r.Email = email;
+            r.EmailUpdatedUtc = DateTime.UtcNow;
+        });
+        return Ok(new { ok = true });
+    }
+
+    // ---------------- Admin ----------------
+
+    /// <summary>Every user with their email address and where it came from.</summary>
+    [HttpGet("Users")]
+    [Authorize(Policy = "RequiresElevation")]
+    public async Task<IActionResult> ListUsers([FromQuery] bool refresh, CancellationToken ct)
+    {
+        var c = Config;
+        if (refresh)
+        {
+            _emails.ClearCache();
+        }
+
+        var emails = await _emails.AllAsync(c, refresh, ct).ConfigureAwait(false);
+        var list = _users.GetUsers().OrderBy(u => u.Username, StringComparer.OrdinalIgnoreCase).Select(u =>
+        {
+            emails.TryGetValue(u.Id, out var found);
+            var r = _store.Get(u.Id);
+            var pending = r?.TempHash is not null && r.TempExpiresUtc is DateTime e && e > DateTime.UtcNow;
+            return new
+            {
+                id = u.Id,
+                name = u.Username,
+                email = found?.Email,
+                source = (found?.Source ?? EmailSource.None).ToString(),
+                ownEmail = r?.Email,
+                tempPending = pending,
+                tempExpiresUtc = pending ? r!.TempExpiresUtc : null,
+                mustChangePassword = r?.MustChangePassword == true,
+                cantReset = _reset.Ineligible(c, u)
+            };
+        }).ToList();
+        return Ok(new { users = list, seerrError = SeerrClient.IsConfigured(c) ? _emails.SeerrError : null });
+    }
+
+    [HttpPost("Users/{id}/Email")]
+    [Authorize(Policy = "RequiresElevation")]
+    public IActionResult SetEmail([FromRoute] Guid id, [FromBody] EmailBody body)
+    {
+        if (_users.GetUserById(id) is null)
+        {
+            return NotFound(new { error = "User not found." });
+        }
+
+        var email = (body.Email ?? string.Empty).Trim();
+        if (email.Length > 0 && !EmailLookup.LooksLikeEmail(email))
+        {
+            return BadRequest(new { error = "That isn't a valid email address." });
+        }
+
+        _store.Update(id, r =>
+        {
+            r.Email = email.Length == 0 ? null : email;
+            r.EmailUpdatedUtc = DateTime.UtcNow;
+        });
+        return Ok(new { ok = true });
+    }
+
+    [HttpPost("Users/{id}/Send")]
+    [Authorize(Policy = "RequiresElevation")]
+    public async Task<IActionResult> Send([FromRoute] Guid id, CancellationToken ct)
+    {
+        try
+        {
+            var to = await _reset.AdminSendAsync(id, FallbackBase, ct).ConfigureAwait(false);
+            return Ok(new { message = $"Sent a temporary password to {to}." });
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { error = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+
+    [HttpPost("Users/{id}/Cancel")]
+    [Authorize(Policy = "RequiresElevation")]
+    public IActionResult Cancel([FromRoute] Guid id)
+    {
+        _reset.Cancel(id);
+        return Ok(new { ok = true });
+    }
+
+    [HttpPost("Seerr/Test")]
+    [Authorize(Policy = "RequiresElevation")]
+    public async Task<IActionResult> TestSeerr(CancellationToken ct)
+    {
+        try
+        {
+            var version = await _seerr.TestAsync(Config, ct).ConfigureAwait(false);
+            _emails.ClearCache();
+            var count = (await _seerr.GetEmailsAsync(Config, ct).ConfigureAwait(false)).Count;
+            return Ok(new { message = $"Connected to Seerr {version}. {count} Seerr user{(count == 1 ? " has" : "s have")} an email address linked to a Jellyfin account." });
+        }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or TaskCanceledException or JsonException)
+        {
+            return BadRequest(new { error = ex is HttpRequestException or TaskCanceledException ? "Couldn't reach Seerr: " + ex.Message : ex.Message });
+        }
+    }
+
+    [HttpPost("Email/Test")]
+    [Authorize(Policy = "RequiresElevation")]
+    public async Task<IActionResult> TestEmail([FromBody] TestEmailBody body, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(body.To))
+        {
+            return BadRequest(new { error = "Enter an address to send the test to." });
+        }
+
+        try
+        {
+            await _mailer.SendAsync(Config, body.To.Trim(), "Test email from Jellyfin Password Reset", "<p>Email from the Password Reset plugin works.</p>", ct).ConfigureAwait(false);
+            return Ok(new { message = "Sent. Check that inbox (and its spam folder)." });
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return BadRequest(new { error = ex.InnerException is null ? ex.Message : ex.Message + " " + ex.InnerException.Message });
+        }
+    }
+
+    /// <summary>The mail server and Seerr settings saved in the Account Requests plugin, to copy into this one.</summary>
+    [HttpGet("Import/AccountRequests")]
+    [Authorize(Policy = "RequiresElevation")]
+    public IActionResult ImportAccountRequests()
+    {
+        var path = Path.Combine(_store.ConfigurationsPath, "Jellyfin.Plugin.AccountRequests.xml");
+        if (!System.IO.File.Exists(path))
+        {
+            return NotFound(new { error = "The Account Requests plugin's settings weren't found." });
+        }
+
+        try
+        {
+            var root = XDocument.Load(path).Root!;
+            string Get(string n) => root.Element(n)?.Value ?? string.Empty;
+            return Ok(new Dictionary<string, object>
+            {
+                ["SmtpHost"] = Get("SmtpHost"),
+                ["SmtpPort"] = int.TryParse(Get("SmtpPort"), out var port) ? port : 587,
+                ["SmtpUseTls"] = !string.Equals(Get("SmtpUseTls"), "false", StringComparison.OrdinalIgnoreCase),
+                ["SmtpUsername"] = Get("SmtpUsername"),
+                ["SmtpPassword"] = Get("SmtpPassword"),
+                ["SmtpFromAddress"] = Get("SmtpFromAddress"),
+                ["SmtpFromName"] = Get("SmtpFromName"),
+                ["SeerrUrl"] = Get("SeerrUrl"),
+                ["SeerrApiKey"] = Get("SeerrApiKey"),
+                ["PublicUrl"] = Get("PublicUrl")
+            });
+        }
+        catch (Exception ex) when (ex is IOException or System.Xml.XmlException or UnauthorizedAccessException)
+        {
+            return BadRequest(new { error = "Couldn't read the Account Requests settings: " + ex.Message });
+        }
+    }
+
+    private static string ReadResource(string name)
+    {
+        var asm = Assembly.GetExecutingAssembly();
+        using var stream = asm.GetManifestResourceStream($"Jellyfin.Plugin.PasswordReset.Web.{name}")
+            ?? throw new FileNotFoundException(name);
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd();
+    }
+}
+
+public class ResetBody
+{
+    public string? Identifier { get; set; }
+}
+
+public class NewPasswordBody
+{
+    public string? Password { get; set; }
+
+    public string? Confirm { get; set; }
+}
+
+public class EmailBody
+{
+    public string? Email { get; set; }
+
+    public string? Confirm { get; set; }
+}
+
+public class TestEmailBody
+{
+    public string? To { get; set; }
+}

@@ -1,0 +1,73 @@
+:root {
+  --bg: #101010;
+  --card: #1c1c1e;
+  --line: #333;
+  --text: #eee;
+  --muted: #a0a0a0;
+  --accent: #00a4dc;
+  --accent2: #aa5cc3;
+  --err: #ff6b6b;
+  --ok: #52b54b;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body {
+  background: radial-gradient(circle at 20% 0%, rgba(170, 92, 195, .18), transparent 45%),
+              radial-gradient(circle at 90% 100%, rgba(0, 164, 220, .16), transparent 45%), var(--bg);
+  color: var(--text);
+  font: 16px/1.5 "Noto Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  display: flex; align-items: flex-start; justify-content: center;
+  padding: 6vh 16px 40px;
+}
+.ar-card {
+  width: 100%; max-width: 460px; background: var(--card); border: 1px solid var(--line);
+  border-radius: 12px; padding: 28px 28px 24px; box-shadow: 0 10px 40px rgba(0, 0, 0, .45);
+}
+.ar-card.wide { max-width: 760px; }
+h1 { font-size: 1.6em; margin: 0 0 .3em; font-weight: 500; }
+.ar-sub { color: var(--muted); margin: 0 0 1.4em; }
+.ar-steps { display: flex; gap: 6px; margin: 0 0 1.4em; }
+.ar-steps span { flex: 1; height: 4px; border-radius: 2px; background: var(--line); }
+.ar-steps span.on { background: linear-gradient(90deg, var(--accent2), var(--accent)); }
+label { display: block; margin: 0 0 1em; }
+label > span { display: block; font-size: .9em; color: var(--muted); margin-bottom: .3em; }
+input[type=text], input[type=email], input[type=password] {
+  width: 100%; padding: .7em .8em; font: inherit; color: var(--text); background: #2a2a2c;
+  border: 1px solid #444; border-radius: 6px; outline: none;
+}
+input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(0, 164, 220, .25); }
+input.bad { border-color: var(--err); }
+.ar-row { display: flex; gap: 12px; }
+.ar-row > label { flex: 1; min-width: 0; }
+.ar-hint { font-size: .8em; color: var(--muted); margin-top: .3em; }
+.ar-error { color: var(--err); min-height: 1.4em; margin: .2em 0 .8em; font-size: .95em; }
+.ar-actions { display: flex; gap: 10px; align-items: center; margin-top: .6em; }
+button, .ar-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: .4em; padding: .7em 1.3em;
+  font: inherit; font-weight: 500; border-radius: 6px; border: 0; cursor: pointer; text-decoration: none;
+  background: var(--accent); color: #fff;
+}
+button.primary, .ar-btn.primary { flex: 1; }
+button.ghost, .ar-btn.ghost { background: transparent; color: var(--text); border: 1px solid #555; }
+button:disabled { opacity: .6; cursor: default; }
+.ar-foot { text-align: center; margin-top: 1.4em; font-size: .9em; color: var(--muted); }
+.ar-foot a, .ar-md a:not(.ar-btn) { color: var(--accent); }
+.ar-hidden { display: none !important; }
+.ar-honey { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.ar-done { text-align: center; }
+.ar-done .ar-icon { font-size: 3em; line-height: 1; margin-bottom: .2em; color: var(--ok); }
+.ar-md { overflow-wrap: anywhere; }
+.ar-md h1, .ar-md h2, .ar-md h3 { font-weight: 500; margin: .6em 0 .4em; }
+.ar-md img { max-width: 100%; border-radius: 6px; }
+.ar-md code { background: #2a2a2c; padding: .1em .35em; border-radius: 4px; }
+.ar-md blockquote { margin: .8em 0; padding: .2em 1em; border-left: 3px solid var(--accent); color: var(--muted); }
+.ar-md .ar-box { background: rgba(255, 255, 255, .04); border: 1px solid var(--line); border-radius: 8px; padding: .4em 1.2em; margin: 1em 0; }
+.ar-md .ar-btn { margin: .4em .4em .4em 0; }
+.ar-md table { border-collapse: collapse; }
+.ar-md td, .ar-md th { border: 1px solid var(--line); padding: .3em .6em; }
+.ar-dots { display: flex; gap: 6px; justify-content: center; margin: 1.2em 0 0; }
+.ar-dots span { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+.ar-dots span.on { background: var(--accent); }
+@media (max-width: 480px) { .ar-row { flex-direction: column; gap: 0; } .ar-card { padding: 22px 18px; } }
+.ar-captcha { margin: .4em 0 .2em; min-height: 65px; display: flex; justify-content: center; }

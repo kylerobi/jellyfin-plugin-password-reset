@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Password Reset</title>
+</head>
+<body>
+<div id="PasswordResetPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-select,emby-checkbox">
+    <div data-role="content">
+        <div class="content-primary">
+            <style>
+                #PasswordResetPage .pr-tabs { display: flex; flex-wrap: wrap; gap: .4em; margin: 0 0 1.5em; }
+                #PasswordResetPage .pr-tabs button { margin: 0; }
+                #PasswordResetPage .pr-tabs button.pr-on { background: #00a4dc; color: #fff; }
+                #PasswordResetPage .pr-tab { display: none; }
+                #PasswordResetPage .pr-tab.pr-on { display: block; }
+                #PasswordResetPage .pr-msg { margin: .8em 0; min-height: 1.2em; }
+                #PasswordResetPage .pr-err { color: #ff6b6b; }
+                #PasswordResetPage .pr-ok { color: #52b54b; }
+                #PasswordResetPage .pr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 0 1em; }
+                #PasswordResetPage .inputLabel { display: block; margin-bottom: .3em; }
+                #PasswordResetPage .pr-code { width: 100%; box-sizing: border-box; font-family: monospace; background: #292929; color: inherit; border: 1px solid rgba(255,255,255,.2); border-radius: .2em; padding: .5em; }
+                #PasswordResetPage h2.sectionTitle { margin-top: 1.6em; }
+                #PasswordResetPage table.pr-users { width: 100%; border-collapse: collapse; }
+                #PasswordResetPage table.pr-users th, #PasswordResetPage table.pr-users td { text-align: left; padding: .55em .5em; border-bottom: 1px solid rgba(255,255,255,.1); vertical-align: middle; }
+                #PasswordResetPage table.pr-users th { font-weight: 500; opacity: .75; font-size: .9em; }
+                #PasswordResetPage table.pr-users input { width: 100%; min-width: 12em; box-sizing: border-box; padding: .45em .5em; background: rgba(0,0,0,.3); color: inherit; border: 1px solid rgba(255,255,255,.2); border-radius: 4px; font: inherit; }
+                #PasswordResetPage table.pr-users button { margin: 0 .3em .2em 0; padding: .35em .8em; font-size: .9em; }
+                #PasswordResetPage .pr-src { font-size: .8em; opacity: .7; display: block; margin-top: .2em; }
+                #PasswordResetPage .pr-pill { display: inline-block; padding: .05em .6em; border-radius: 1em; font-size: .8em; margin: .1em .3em .1em 0; }
+                #PasswordResetPage .pr-pill.wait { background: #b58900; color: #000; }
+                #PasswordResetPage .pr-pill.must { background: #00a4dc; color: #fff; }
+                #PasswordResetPage .pr-pill.none { background: #555; color: #fff; }
+                #PasswordResetPage .pr-row-msg { font-size: .85em; }
+                #PasswordResetPage .prInfo { position: relative; display: inline-flex; align-items: center; vertical-align: middle; margin-left: .35em; cursor: help; opacity: .7; font-size: 1rem; line-height: 1; font-weight: normal; }
+                #PasswordResetPage .prInfo:hover, #PasswordResetPage .prInfo:focus-visible, #PasswordResetPage .prInfo.open { opacity: 1; }
+                #PasswordResetPage .prInfo > .material-icons { font-size: 1.15em; }
+                #PasswordResetPage .prInfoPopup { display: none; position: absolute; left: -.5em; top: calc(100% + 6px); z-index: 1000; width: max-content; max-width: min(30em, 85vw); padding: .7em .9em; background: #202020; color: #eee; border: 1px solid rgba(255,255,255,.2); border-radius: .4em; box-shadow: 0 4px 14px rgba(0,0,0,.5); font-size: .85rem; line-height: 1.45; text-align: left; white-space: normal; cursor: auto; }
+                #PasswordResetPage .prInfo:hover > .prInfoPopup, #PasswordResetPage .prInfo:focus-within > .prInfoPopup, #PasswordResetPage .prInfo.open > .prInfoPopup { display: block; }
+                #PasswordResetPage .pr-more { display: none; }
+                #PasswordResetPage .prInfoPopup a { color: #00a4dc; }
+            </style>
+
+            <div class="pr-tabs" id="Tabs">
+                <button is="emby-button" type="button" class="raised emby-button pr-on" data-tab="users"><span>Users</span></button>
+                <button is="emby-button" type="button" class="raised emby-button" data-tab="reset"><span>Reset</span></button>
+                <button is="emby-button" type="button" class="raised emby-button" data-tab="rules"><span>Password rules</span></button>
+                <button is="emby-button" type="button" class="raised emby-button" data-tab="email"><span>Email</span></button>
+                <button is="emby-button" type="button" class="raised emby-button" data-tab="seerr"><span>Seerr</span></button>
+            </div>
+
+            <!-- ============ Users ============ -->
+            <div class="pr-tab pr-on" data-tab="users">
+                <p class="fieldDescription" style="margin-top:0">Each person's email address and where it came from. Type an address to set or change it.</p>
+                <div class="pr-more">Addresses are looked up in this order: one saved here (by you, or by the person when they were asked after signing in), the one they gave when they requested their account with the Account Requests plugin, then the one on their Seerr account. Clear a saved address to fall back to the others.</div>
+                <button is="emby-button" type="button" id="RefreshBtn" class="raised emby-button"><span>Refresh</span></button>
+                <div class="pr-msg" id="UsersMsg"></div>
+                <table class="pr-users">
+                    <thead><tr><th>User</th><th>Email</th><th>Status</th><th></th></tr></thead>
+                    <tbody id="UserRows"></tbody>
+                </table>
+            </div>
+
+            <form id="PasswordResetForm">
+            <!-- ============ Reset ============ -->
+            <div class="pr-tab" data-tab="reset">
+                <label class="checkboxContainer">
+                    <input is="emby-checkbox" type="checkbox" data-key="Enabled" />
+                    <span>Use email reset for "Forgot password" on the sign-in page</span>
+                </label>
+                <div class="pr-more">The "Forgot password" button on the sign-in page opens this plugin's reset page instead of Jellyfin's, which only works on your home network and writes a PIN to a file on the server. The person enters their username or email and gets a temporary password by email. The page never says whether an account exists. Their current password keeps working until they sign in with the temporary one, so nobody can lock someone out by asking for resets.</div>
+                <div class="inputContainer">
+                    <input is="emby-input" type="text" id="ForgotUrl" label="Reset page address" readonly />
+                    <div class="fieldDescription">You can also share this link directly.</div>
+                </div>
+                <div class="pr-grid">
+                    <div class="inputContainer"><input is="emby-input" type="number" min="5" max="10080" data-key="TempPasswordMinutes" label="Temporary password lasts (minutes)" /></div>
+                    <div class="inputContainer"><input is="emby-input" type="number" min="8" max="64" data-key="TempPasswordLength" label="Temporary password length" /></div>
+                    <div class="inputContainer"><input is="emby-input" type="number" min="0" max="100" data-key="MaxRequestsPerHour" label="Requests per hour from one IP (0 = no limit)" /></div>
+                    <div class="inputContainer"><input is="emby-input" type="number" min="0" max="1440" data-key="ResendMinutes" label="Minutes between emails to one account" /></div>
+                </div>
+                <label class="checkboxContainer">
+                    <input is="emby-checkbox" type="checkbox" data-key="SignOutOtherDevices" />
+                    <span>Sign out other devices once a new password is chosen</span>
+                </label>
+                <label class="checkboxContainer">
+                    <input is="emby-checkbox" type="checkbox" data-key="AllowAdmins" />
+                    <span>Let administrators reset their password by email too</span>
+                </label>
+                <div class="pr-more">Off by default, so a stolen inbox can't take over an administrator account. Accounts that sign in through LDAP or SSO can never be reset here.</div>
+                <div class="inputContainer">
+                    <input is="emby-input" type="text" data-key="PublicUrl" label="Public Jellyfin address" placeholder="https://jellyfin.example.com" />
+                    <div class="fieldDescription">Used for the sign-in link in the email.</div>
+                    <div class="pr-more">The address people open Jellyfin on. Leave it blank to use the address the reset was requested on.</div>
+                </div>
+
+                <h2 class="sectionTitle">Email addresses</h2>
+                <label class="checkboxContainer">
+                    <input is="emby-checkbox" type="checkbox" data-key="RequireEmailAtLogin" />
+                    <span>Ask people with no email address for one after they sign in</span>
+                </label>
+                <div class="pr-more">Shown in the web client (and the apps built on it) to anyone the plugin has no address for, until they add one. People who can't use email reset (administrators, unless allowed above, and LDAP or SSO accounts) aren't asked. If Seerr can't be reached, nobody is asked until it can.</div>
+                <label class="checkboxContainer">
+                    <input is="emby-checkbox" type="checkbox" data-key="UseAccountRequestsEmail" />
+                    <span>Use the address from the Account Requests sign-up</span>
+                </label>
+                <div class="fieldDescription">Use Seerr addresses in the Seerr tab.</div>
+            </div>
+
+            <!-- ============ Rules ============ -->
+            <div class="pr-tab" data-tab="rules">
+                <p class="fieldDescription" style="margin-top:0">New passwords chosen after a reset must meet these.</p>
+                <div class="pr-grid">
+                    <div class="inputContainer"><input is="emby-input" type="number" min="1" max="128" data-key="MinLength" label="Minimum length" /></div>
+                </div>
+                <label class="checkboxContainer"><input is="emby-checkbox" type="checkbox" data-key="RequireUppercase" /><span>Needs a capital letter</span></label>
+                <label class="checkboxContainer"><input is="emby-checkbox" type="checkbox" data-key="RequireLowercase" /><span>Needs a lowercase letter</span></label>
+                <label class="checkboxContainer"><input is="emby-checkbox" type="checkbox" data-key="RequireNumber" /><span>Needs a number</span></label>
+                <label class="checkboxContainer"><input is="emby-checkbox" type="checkbox" data-key="RequireSymbol" /><span>Needs a symbol</span></label>
+                <label class="checkboxContainer"><input is="emby-checkbox" type="checkbox" data-key="DisallowUsername" /><span>Can't contain the username</span></label>
+                <label class="checkboxContainer"><input is="emby-checkbox" type="checkbox" data-key="BlockCommonPasswords" /><span>Refuse very common passwords</span></label>
+                <div class="pr-more">Refuses about 80 of the most used passwords that would otherwise pass the rules, such as Password1!, Welcome123 and Jellyfin1.</div>
+                <h2 class="sectionTitle">Everywhere else</h2>
+                <label class="checkboxContainer"><input is="emby-checkbox" type="checkbox" data-key="EnforceEverywhere" /><span>Also check these rules when anyone changes a password in Jellyfin</span></label>
+                <div class="pr-more">Covers people changing their own password in their profile and you setting a password in Dashboard → Users. A password that breaks the rules is refused with the reason. Jellyfin's own "Reset password" (which clears the password) is never blocked, and existing passwords aren't checked.</div>
+            </div>
+
+            <!-- ============ Email ============ -->
+            <div class="pr-tab" data-tab="email">
+                <button is="emby-button" type="button" id="ImportArBtn" class="raised emby-button"><span>Copy from Account Requests</span></button>
+                <div class="fieldDescription">Fills in the mail server and Seerr from the Account Requests plugin, if you use it. Press Save after.</div>
+                <div class="pr-msg" id="ImportMsg"></div>
+                <h2 class="sectionTitle">Mail server</h2>
+                <div class="pr-grid">
+                    <div class="inputContainer"><input is="emby-input" type="text" data-key="SmtpHost" label="SMTP server" placeholder="smtp.example.com" /></div>
+                    <div class="inputContainer"><input is="emby-input" type="number" data-key="SmtpPort" label="Port" /></div>
+                    <div class="inputContainer"><input is="emby-input" type="text" data-key="SmtpUsername" label="Username" autocomplete="off" /></div>
+                    <div class="inputContainer"><input is="emby-input" type="password" data-key="SmtpPassword" label="Password (or app password)" autocomplete="new-password" /></div>
+                    <div class="inputContainer"><input is="emby-input" type="text" data-key="SmtpFromAddress" label="From address" /></div>
+                    <div class="inputContainer"><input is="emby-input" type="text" data-key="SmtpFromName" label="From name" /></div>
+                </div>
+                <label class="checkboxContainer"><input is="emby-checkbox" type="checkbox" data-key="SmtpUseTls" /><span>Use TLS (STARTTLS)</span></label>
+                <div class="fieldDescription">Use port 587 with this on.</div>
+                <div class="pr-more">Most providers (Gmail, iCloud, Outlook, Fastmail) take port 587 with STARTTLS. Port 465 (TLS on connect) isn't supported. Use an app password where your provider needs one; Gmail and iCloud do when two-factor sign-in is on. The From address usually has to be your own address at that provider.</div>
+                <div class="inputContainer" style="margin-top:1em"><input is="emby-input" type="email" id="TestEmailTo" label="Send a test email to" /></div>
+                <button is="emby-button" type="button" id="TestEmailBtn" class="raised emby-button"><span>Save and send test</span></button>
+                <div class="pr-msg" id="EmailMsg"></div>
+
+                <h2 class="sectionTitle">Temporary password email</h2>
+                <div class="inputContainer"><input is="emby-input" type="text" data-key="ResetSubject" label="Subject" /></div>
+                <div class="inputContainer"><label class="inputLabel">Message (HTML)</label><textarea class="pr-code" data-key="ResetBody" rows="9"></textarea></div>
+                <div class="fieldDescription">Placeholders like {password} and {username} are filled in.</div>
+                <div class="pr-more">{username}: their username. {password}: the temporary password. {minutes}: how long it lasts. {serverName}: your server's name. {loginUrl}: the sign-in page. Keep {password} in the message, or people won't get their temporary password.</div>
+            </div>
+
+            <!-- ============ Seerr ============ -->
+            <div class="pr-tab" data-tab="seerr">
+                <label class="checkboxContainer">
+                    <input is="emby-checkbox" type="checkbox" data-key="UseSeerrEmail" />
+                    <span>Use the email address on people's Seerr accounts</span>
+                </label>
+                <div class="fieldDescription">Works with Seerr and Jellyseerr.</div>
+                <div class="pr-more">Used for anyone with no address saved here or from Account Requests. Seerr accounts are matched to Jellyfin users by their linked Jellyfin account. Seerr fills in a username when there's no real email, so only real-looking addresses are used.</div>
+                <div class="inputContainer">
+                    <input is="emby-input" type="text" data-key="SeerrUrl" label="Seerr address" placeholder="http://seerr:5055" />
+                    <div class="fieldDescription">As Jellyfin reaches it.</div>
+                    <div class="pr-more">Use an address this Jellyfin server can reach. If both run in Docker on the same network, use the container name and port (e.g. http://seerr:5055).</div>
+                </div>
+                <div class="inputContainer">
+                    <input is="emby-input" type="password" data-key="SeerrApiKey" label="Seerr API key" autocomplete="off" />
+                    <div class="fieldDescription">Seerr → Settings → General → API Key.</div>
+                </div>
+                <button is="emby-button" type="button" id="TestSeerrBtn" class="raised emby-button"><span>Save and test</span></button>
+                <div class="pr-msg" id="SeerrMsg"></div>
+            </div>
+
+            <div style="margin-top:2em" id="SaveRow">
+                <button is="emby-button" type="submit" class="raised button-submit block emby-button"><span>Save</span></button>
+            </div>
+            </form>
+        </div>
+    </div>
+
+    <script type="text/javascript">
+        (function () {
+            var pluginId = '74fd02ad-e01a-4833-b88b-d85d8cf59157';
+            var page = document.querySelector('#PasswordResetPage');
+            var config = null;
+
+            function $(id) { return page.querySelector('#' + id); }
+            function all(sel) { return Array.prototype.slice.call(page.querySelectorAll(sel)); }
+            function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+            function api(method, path, body) {
+                var opts = { type: method, url: ApiClient.getUrl(path), dataType: 'json' };
+                if (body !== undefined) { opts.data = JSON.stringify(body); opts.contentType = 'application/json'; }
+                return ApiClient.ajax(opts);
+            }
+
+            function errorText(err) {
+                if (err && typeof err.json === 'function') {
+                    return err.json().then(function (j) { return (j && (j.Error || j.error || j.detail || j.title)) || 'Request failed.'; }, function () { return 'Request failed (' + err.status + ').'; });
+                }
+                return Promise.resolve((err && err.message) || 'Request failed.');
+            }
+
+            function say(id, text, kind) {
+                var el = $(id);
+                el.className = 'pr-msg fieldDescription' + (kind ? ' pr-' + kind : '');
+                el.textContent = text;
+            }
+
+            function currentTab() { return page.querySelector('#Tabs .pr-on').getAttribute('data-tab'); }
+
+            all('#Tabs button').forEach(function (b) {
+                b.addEventListener('click', function () {
+                    var t = b.getAttribute('data-tab');
+                    all('#Tabs button').forEach(function (x) { x.classList.toggle('pr-on', x === b); });
+                    all('.pr-tab').forEach(function (x) { x.classList.toggle('pr-on', x.getAttribute('data-tab') === t); });
+                    $('SaveRow').style.display = t === 'users' ? 'none' : '';
+                    if (t === 'users') loadUsers(false);
+                });
+            });
+
+            // ---------- users ----------
+            var SOURCES = { Plugin: 'Saved here', AccountRequests: 'From Account Requests', Seerr: 'From Seerr', None: '' };
+
+            function row(u) {
+                var status = '';
+                if (u.tempPending) status += '<span class="pr-pill wait" title="Expires ' + esc(new Date(u.tempExpiresUtc).toLocaleString()) + '">Temporary password sent</span>';
+                if (u.mustChangePassword) status += '<span class="pr-pill must">Must choose a new password</span>';
+                if (!u.email && !u.cantReset) status += '<span class="pr-pill none">No email</span>';
+                if (u.cantReset) status += '<span class="fieldDescription" style="display:block">Can\'t reset: ' + esc(u.cantReset) + '</span>';
+                var src = u.email && u.source !== 'Plugin' ? '<span class="pr-src">' + esc(SOURCES[u.source] || '') + ': ' + esc(u.email) + '</span>' : '';
+                return '<tr data-id="' + esc(u.id) + '">' +
+                    '<td>' + esc(u.name) + '</td>' +
+                    '<td><input type="email" class="pr-email" value="' + esc(u.ownEmail || '') + '" placeholder="' + esc(u.email && u.source !== 'Plugin' ? u.email : 'No email') + '" data-old="' + esc(u.ownEmail || '') + '">' + src + '</td>' +
+                    '<td>' + status + '</td>' +
+                    '<td>' +
+                        '<button is="emby-button" type="button" class="raised emby-button pr-save-email"><span>Save email</span></button>' +
+                        (u.cantReset || !u.email ? '' : '<button is="emby-button" type="button" class="raised emby-button pr-send"><span>Send reset email</span></button>') +
+                        (u.tempPending || u.mustChangePassword ? '<button is="emby-button" type="button" class="raised emby-button pr-cancel"><span>Cancel reset</span></button>' : '') +
+                        '<div class="pr-row-msg"></div>' +
+                    '</td></tr>';
+            }
+
+            function loadUsers(refresh) {
+                return api('GET', 'PasswordReset/Users' + (refresh ? '?refresh=true' : '')).then(function (r) {
+                    $('UserRows').innerHTML = (r.users || []).map(row).join('');
+                    if (r.seerrError) say('UsersMsg', 'Couldn\'t read Seerr: ' + r.seerrError, 'err');
+                    else say('UsersMsg', '');
+                }, function (err) { return errorText(err).then(function (t) { say('UsersMsg', t, 'err'); }); });
+            }
+
+            $('RefreshBtn').addEventListener('click', function () { say('UsersMsg', 'Loading…'); loadUsers(true); });
+
+            $('UserRows').addEventListener('click', function (e) {
+                var btn = e.target.closest('button');
+                if (!btn) return;
+                var tr = btn.closest('tr'), id = tr.getAttribute('data-id'), msg = tr.querySelector('.pr-row-msg');
+                function show(t, kind) { msg.className = 'pr-row-msg ' + (kind ? 'pr-' + kind : ''); msg.textContent = t; }
+                var p;
+                if (btn.classList.contains('pr-save-email')) {
+                    p = api('POST', 'PasswordReset/Users/' + id + '/Email', { Email: tr.querySelector('.pr-email').value.trim() }).then(function () { return loadUsers(false); });
+                } else if (btn.classList.contains('pr-send')) {
+                    show('Sending…');
+                    p = api('POST', 'PasswordReset/Users/' + id + '/Send').then(function (r) { return loadUsers(false).then(function () { var m = page.querySelector('tr[data-id="' + id + '"] .pr-row-msg'); if (m) { m.className = 'pr-row-msg pr-ok'; m.textContent = r.message; } }); });
+                } else if (btn.classList.contains('pr-cancel')) {
+                    p = api('POST', 'PasswordReset/Users/' + id + '/Cancel').then(function () { return loadUsers(false); });
+                }
+                if (p) p.catch(function (err) { return errorText(err).then(function (t) { show(t, 'err'); }); });
+            });
+
+            // ---------- info popups (same as the other KyleRobi plugins) ----------
+            document.addEventListener('click', function (e) {
+                if (!document.body.contains(page)) return;
+                var info = e.target.closest('.prInfo');
+                all('.prInfo.open').forEach(function (o) { if (o !== info) { o.classList.remove('open'); o.setAttribute('aria-expanded', 'false'); } });
+                if (!info || e.target.closest('a') || e.target.closest('.prInfoPopup')) return;
+                e.preventDefault();
+                var open = !info.classList.contains('open');
+                info.classList.toggle('open', open);
+                info.setAttribute('aria-expanded', String(open));
+            }, true);
+            page.addEventListener('keydown', function (e) {
+                var info = e.target.closest && e.target.closest('.prInfo');
+                if (e.key === 'Escape') { all('.prInfo.open').forEach(function (o) { o.classList.remove('open'); o.setAttribute('aria-expanded', 'false'); }); if (info) info.blur(); }
+                else if (info && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); var open = !info.classList.contains('open'); info.classList.toggle('open', open); info.setAttribute('aria-expanded', String(open)); }
+            });
+
+            var infoCount = 0;
+            function infoTarget(more) {
+                var el = more.previousElementSibling;
+                while (el && el.matches('.fieldDescription')) el = el.previousElementSibling;
+                if (el) {
+                    if (el.matches('h2, h3')) return el;
+                    if (el.matches('label.checkboxContainer')) return el.querySelector('span:not(.prInfo):not(.prInfoPopup)') || el;
+                    if (el.matches('p.fieldDescription')) return el;
+                    var l = el.querySelector('label.inputLabel, label.selectLabel, .selectLabel');
+                    if (l) return l;
+                }
+                var box = more.parentElement && more.parentElement.closest('.inputContainer, .selectContainer');
+                return box ? box.querySelector('label.inputLabel, label.selectLabel, .selectLabel') : null;
+            }
+            function infoize() {
+                all('.pr-more').forEach(function (more) {
+                    var target = infoTarget(more) || (more.previousElementSibling && more.previousElementSibling.matches('p') ? more.previousElementSibling : null);
+                    if (!target) return;
+                    var info = document.createElement('span');
+                    info.className = 'prInfo';
+                    info.setAttribute('role', 'button');
+                    info.setAttribute('tabindex', '0');
+                    info.setAttribute('aria-label', 'More about this setting');
+                    info.setAttribute('aria-expanded', 'false');
+                    var popup = document.createElement('span');
+                    popup.className = 'prInfoPopup';
+                    popup.setAttribute('role', 'tooltip');
+                    popup.id = 'prInfo' + (++infoCount);
+                    info.setAttribute('aria-describedby', popup.id);
+                    popup.innerHTML = more.innerHTML;
+                    info.innerHTML = '<span class="material-icons info" aria-hidden="true"></span>';
+                    info.appendChild(popup);
+                    target.appendChild(info);
+                    more.remove();
+                });
+            }
+
+            // ---------- settings ----------
+            function fill() {
+                all('[data-key]').forEach(function (el) {
+                    var v = config[el.getAttribute('data-key')];
+                    if (el.type === 'checkbox') el.checked = !!v;
+                    else el.value = v == null ? '' : v;
+                });
+            }
+
+            function collect() {
+                all('[data-key]').forEach(function (el) {
+                    var k = el.getAttribute('data-key');
+                    if (el.type === 'checkbox') config[k] = el.checked;
+                    else if (el.type === 'number') config[k] = parseInt(el.value, 10) || 0;
+                    else config[k] = el.value.trim ? el.value.trim() : el.value;
+                });
+            }
+
+            function save() {
+                collect();
+                return ApiClient.updatePluginConfiguration(pluginId, config);
+            }
+
+            $('PasswordResetForm').addEventListener('submit', function (e) {
+                e.preventDefault();
+                Dashboard.showLoadingMsg();
+                save().then(function (r) { Dashboard.processPluginConfigurationUpdateResult(r); }, function () { Dashboard.hideLoadingMsg(); });
+                return false;
+            });
+
+            $('TestSeerrBtn').addEventListener('click', function () {
+                say('SeerrMsg', 'Testing…');
+                save().then(function () { return api('POST', 'PasswordReset/Seerr/Test'); })
+                    .then(function (r) { say('SeerrMsg', r.message, 'ok'); }, function (err) { return errorText(err).then(function (t) { say('SeerrMsg', t, 'err'); }); });
+            });
+
+            $('TestEmailBtn').addEventListener('click', function () {
+                say('EmailMsg', 'Sending…');
+                save().then(function () { return api('POST', 'PasswordReset/Email/Test', { To: $('TestEmailTo').value }); })
+                    .then(function (r) { say('EmailMsg', r.message, 'ok'); }, function (err) { return errorText(err).then(function (t) { say('EmailMsg', t, 'err'); }); });
+            });
+
+            $('ImportArBtn').addEventListener('click', function () {
+                api('GET', 'PasswordReset/Import/AccountRequests').then(function (r) {
+                    var n = 0;
+                    Object.keys(r).forEach(function (k) {
+                        var el = page.querySelector('[data-key="' + k + '"]');
+                        var v = r[k];
+                        if (!el || v === '' || v == null) return;
+                        if (el.type === 'checkbox') el.checked = !!v; else el.value = v;
+                        n++;
+                    });
+                    if (r.SeerrUrl && r.SeerrApiKey) page.querySelector('[data-key="UseSeerrEmail"]').checked = true;
+                    say('ImportMsg', n ? 'Copied ' + n + ' settings. Check them, then press Save.' : 'Account Requests has no mail server or Seerr settings yet.', n ? 'ok' : 'err');
+                }, function (err) { return errorText(err).then(function (t) { say('ImportMsg', t, 'err'); }); });
+            });
+
+            var infoized = false;
+            page.addEventListener('pageshow', function () {
+                Dashboard.showLoadingMsg();
+                $('ForgotUrl').value = ApiClient.getUrl('PasswordReset/Forgot');
+                ApiClient.getPluginConfiguration(pluginId).then(function (c) {
+                    config = c;
+                    fill();
+                    if (!infoized) { infoize(); infoized = true; }
+                    return loadUsers(false);
+                }).finally(function () { Dashboard.hideLoadingMsg(); $('SaveRow').style.display = currentTab() === 'users' ? 'none' : ''; });
+            });
+        })();
+    </script>
+</div>
+</body>
+</html>
