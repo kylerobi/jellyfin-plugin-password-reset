@@ -1,0 +1,66 @@
+# Working on this repository
+
+Jellyfin plugin (C#, `Jellyfin.Plugin.PasswordReset/`) that replaces the "Forgot password" screen with email reset: a single-use temporary password by email, then a forced new password that meets the administrator's rules. Targets **Jellyfin 12 / .NET 10 only**. See README.md for setup and behaviour.
+
+## Test builds before pull requests
+
+The maintainer installs and tests every plugin change on their own Jellyfin server **before** a pull request is opened:
+
+1. Commit the change and push the working branch. **Don't open a PR yet.**
+2. Build a test zip (below) and send it to the maintainer as a file. Say:
+   - the version number
+   - what changed and what to test
+   - how to install it
+3. If sending a file isn't possible, give them the link to the branch's `Build` workflow run instead. The same build is under **Artifacts** there as `password-reset_<version>`.
+4. Open the PR only after the maintainer confirms the build works. If they report a problem, fix it on the same branch and repeat.
+
+Changes that can't affect the DLL (docs only, for example) don't need a test build. Say so and open the PR directly.
+
+### Version numbers
+
+Test builds are numbered `<latest release>.<100 + commit count>`, e.g. `1.0.3.123` (`0.1.0.<n>` before the first release). CI uses the same rule, so a commit gets the same number wherever it's built.
+- It's newer than the installed release, so Jellyfin loads the test build.
+- It's older than the next release, which replaces it automatically.
+
+### Building the test zip
+
+The plugin targets .NET 10. Install the SDK with `apt-get install -y dotnet-sdk-10.0` if `dotnet --list-sdks` doesn't show 10.x.
+
+```sh
+latest=$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null || echo v0.1.0); latest=${latest#v}
+IFS=. read -r a b c _ <<< "$latest"
+V="$a.$b.$c.$((100 + $(git rev-list --count HEAD)))"
+dotnet publish Jellyfin.Plugin.PasswordReset/Jellyfin.Plugin.PasswordReset.csproj -c Release -o <scratch>/dist \
+  -p:AssemblyVersion=$V -p:FileVersion=$V
+(cd <scratch>/dist && zip -X <scratch>/password-reset_$V-test.zip Jellyfin.Plugin.PasswordReset.dll)
+```
+
+Build into a scratch folder, not the repository, and send the zip from a folder the maintainer can open.
+
+To install a test build by hand:
+1. Stop Jellyfin.
+2. Unzip it so `Jellyfin.Plugin.PasswordReset.dll` sits in `plugins/Password Reset_<version>/`.
+3. Start Jellyfin and check that Dashboard → Plugins shows that version.
+
+## Testing
+
+- Everything can be tested end to end in Docker: `jellyfin/jellyfin:latest` (12.x) with the DLL in `/config/plugins/PasswordReset_<v>/`, `seerr/seerr` (its config folder must be owned by uid 1000), and `axllent/mailpit` as the SMTP server (port 1025, no TLS; web UI on 8025). Seerr's first-run setup can be done with `POST /api/v1/auth/jellyfin` and `POST /api/v1/settings/initialize`. Imported Jellyfin users get their username as Seerr email; set a real one with `POST /api/v1/user/<id>/settings/main`.
+- The admin page lives inside the Jellyfin dashboard, so drive it with Playwright after signing in at `/web/#/login`.
+- Jellyfin's own sign-in in Playwright: `#txtManualName`, `#txtManualPassword`, `.manualLoginForm button[type=submit]`; the Forgot button is `.btnForgotPassword`.
+- Each new sign-in from the same `DeviceId` revokes that device's previous token, so use a different `DeviceId` per curl login when testing.
+- `MaxRequestsPerHour` counts per IP in memory; restart Jellyfin to clear it while testing.
+
+## How it hooks into Jellyfin
+
+- `WebHooks` is registered as an `IStartupFilter`, so it runs before Jellyfin's `app.Map(baseUrl)`: request paths still include the base URL.
+- It swaps in a temporary password on `POST /Users/AuthenticateByName`, checks the rules on `POST /Users/{id}/Password` and `POST /Users/Password`, and adds `client.js` to `/web/` and `/web/index.html` (stripping `Accept-Encoding` and cache headers so the HTML can be edited). Any failure there must fall through to Jellyfin's own handling.
+- Jellyfin's own source isn't reachable from Claude sessions; decompile the DLLs from the `jellyfin/jellyfin` image with `ilspycmd` to check behaviour.
+
+## Releases
+
+- Versions below 1.0.0 (v0.x) are beta releases, listed in the KyleRobi Beta catalog. v1.0.0 is the first production release.
+
+- Releases are made by the maintainer from GitHub, after the PR is merged: a new tag `vX.Y.Z` targeting the latest `main`.
+- Don't delete or recreate a release after the workflow has run: the zip is attached to the original release, so a recreated one has no download and Jellyfin fails to install it.
+- The release job refuses tags that aren't the latest commit on `main`, checks the uploaded zip, then commits the new version to `manifest.json` on `main`. Never edit `manifest.json` by hand except to remove a broken entry.
+- A release's version can't be reused. If a release goes wrong, release the next version.

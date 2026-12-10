@@ -1,0 +1,133 @@
+using System.Text.Json;
+using MediaBrowser.Common.Configuration;
+using Microsoft.Extensions.Logging;
+
+namespace Jellyfin.Plugin.PasswordReset.Data;
+
+/// <summary>What the plugin keeps for one Jellyfin user. Passwords are never stored, only a hash of the temporary one.</summary>
+public class UserRecord
+{
+    public Guid UserId { get; set; }
+
+    /// <summary>Email address the person or an administrator gave the plugin.</summary>
+    public string? Email { get; set; }
+
+    public DateTime? EmailUpdatedUtc { get; set; }
+
+    /// <summary>PBKDF2 hash of the temporary password waiting to be used.</summary>
+    public string? TempHash { get; set; }
+
+    public string? TempSalt { get; set; }
+
+    public DateTime? TempSentUtc { get; set; }
+
+    public DateTime? TempExpiresUtc { get; set; }
+
+    /// <summary>Set when the person signed in with a temporary password and hasn't chosen a new one yet.</summary>
+    public bool MustChangePassword { get; set; }
+
+    public DateTime? TempUsedUtc { get; set; }
+
+    public DateTime? PasswordChangedUtc { get; set; }
+}
+
+/// <summary>Keeps the user records in users.json in the plugin's data folder.</summary>
+public class UserStore
+{
+    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
+
+    private readonly object _lock = new();
+    private readonly string _path;
+    private readonly ILogger<UserStore> _logger;
+    private readonly Dictionary<Guid, UserRecord> _items;
+
+    public UserStore(IApplicationPaths paths, ILogger<UserStore> logger)
+    {
+        _logger = logger;
+        var dir = Path.Combine(paths.PluginConfigurationsPath, "PasswordReset");
+        Directory.CreateDirectory(dir);
+        _path = Path.Combine(dir, "users.json");
+        ConfigurationsPath = paths.PluginConfigurationsPath;
+        _items = Load().ToDictionary(x => x.UserId);
+    }
+
+    /// <summary>Jellyfin's plugin configurations folder, where other plugins keep their data too.</summary>
+    public string ConfigurationsPath { get; }
+
+    public UserRecord? Get(Guid userId)
+    {
+        lock (_lock)
+        {
+            return _items.TryGetValue(userId, out var r) ? Clone(r) : null;
+        }
+    }
+
+    public List<UserRecord> All()
+    {
+        lock (_lock)
+        {
+            return _items.Values.Select(Clone).ToList();
+        }
+    }
+
+    /// <summary>Changes one user's record under the lock and saves it.</summary>
+    public UserRecord Update(Guid userId, Action<UserRecord> change)
+    {
+        lock (_lock)
+        {
+            if (!_items.TryGetValue(userId, out var r))
+            {
+                r = new UserRecord { UserId = userId };
+                _items[userId] = r;
+            }
+
+            change(r);
+            Save();
+            return Clone(r);
+        }
+    }
+
+    public void Remove(Guid userId)
+    {
+        lock (_lock)
+        {
+            if (_items.Remove(userId))
+            {
+                Save();
+            }
+        }
+    }
+
+    private static UserRecord Clone(UserRecord r) => JsonSerializer.Deserialize<UserRecord>(JsonSerializer.Serialize(r))!;
+
+    private List<UserRecord> Load()
+    {
+        try
+        {
+            if (File.Exists(_path))
+            {
+                return JsonSerializer.Deserialize<List<UserRecord>>(File.ReadAllText(_path)) ?? new();
+            }
+        }
+        catch (Exception ex) when (ex is IOException or JsonException)
+        {
+            _logger.LogError(ex, "Could not read {Path}; starting with no saved email addresses", _path);
+            try
+            {
+                File.Copy(_path, _path + ".broken-" + DateTime.UtcNow.ToString("yyyyMMddHHmmss"), true);
+            }
+            catch (IOException)
+            {
+            }
+        }
+
+        return new();
+    }
+
+    private void Save()
+    {
+        var tmp = _path + ".tmp";
+        File.WriteAllText(tmp, JsonSerializer.Serialize(_items.Values.ToList(), JsonOptions));
+        File.Move(tmp, _path, true);
+    }
+}

@@ -1,0 +1,90 @@
+using MediaBrowser.Model.Plugins;
+
+namespace Jellyfin.Plugin.PasswordReset.Configuration;
+
+public class PluginConfiguration : BasePluginConfiguration
+{
+    // ---- Reset ----
+
+    /// <summary>Send the "Forgot password" button on the sign-in page to this plugin's reset page.</summary>
+    public bool Enabled { get; set; } = true;
+
+    /// <summary>Let administrator accounts reset their password by email too.</summary>
+    public bool AllowAdmins { get; set; }
+
+    public int TempPasswordLength { get; set; } = 12;
+
+    public int TempPasswordMinutes { get; set; } = 60;
+
+    /// <summary>Reset requests per hour from one IP address (0 = no limit).</summary>
+    public int MaxRequestsPerHour { get; set; } = 5;
+
+    /// <summary>Minutes before another temporary password can be sent to the same account.</summary>
+    public int ResendMinutes { get; set; } = 2;
+
+    /// <summary>Sign the person out everywhere else once they choose their new password.</summary>
+    public bool SignOutOtherDevices { get; set; } = true;
+
+    /// <summary>The address people open Jellyfin on, for the link in the email. Blank = the address the request came in on.</summary>
+    public string PublicUrl { get; set; } = string.Empty;
+
+    // ---- Email addresses ----
+
+    /// <summary>After sign-in, ask people the plugin has no email address for to add one.</summary>
+    public bool RequireEmailAtLogin { get; set; } = true;
+
+    /// <summary>Use the email address from the Account Requests plugin's sign-up, when it's installed.</summary>
+    public bool UseAccountRequestsEmail { get; set; } = true;
+
+    /// <summary>Use the email address on the person's Seerr account.</summary>
+    public bool UseSeerrEmail { get; set; }
+
+    public string SeerrUrl { get; set; } = string.Empty;
+
+    public string SeerrApiKey { get; set; } = string.Empty;
+
+    // ---- Password rules ----
+
+    public int MinLength { get; set; } = 8;
+
+    public bool RequireUppercase { get; set; } = true;
+
+    public bool RequireLowercase { get; set; } = true;
+
+    public bool RequireNumber { get; set; } = true;
+
+    public bool RequireSymbol { get; set; }
+
+    public bool DisallowUsername { get; set; } = true;
+
+    public bool BlockCommonPasswords { get; set; } = true;
+
+    /// <summary>Check the rules on every password change in Jellyfin too (profile page and the Dashboard).</summary>
+    public bool EnforceEverywhere { get; set; } = true;
+
+    // ---- SMTP ----
+
+    public string SmtpHost { get; set; } = string.Empty;
+
+    public int SmtpPort { get; set; } = 587;
+
+    public bool SmtpUseTls { get; set; } = true;
+
+    public string SmtpUsername { get; set; } = string.Empty;
+
+    public string SmtpPassword { get; set; } = string.Empty;
+
+    public string SmtpFromAddress { get; set; } = string.Empty;
+
+    public string SmtpFromName { get; set; } = "Jellyfin";
+
+    public string ResetSubject { get; set; } = "Your temporary {serverName} password";
+
+    public string ResetBody { get; set; } =
+        "<p>Hi {username},</p>\n" +
+        "<p>Someone (hopefully you) asked to reset the password for your {serverName} account.</p>\n" +
+        "<p>Your temporary password is:</p>\n" +
+        "<p style=\"font-size:1.4em;font-family:monospace;letter-spacing:.08em\"><strong>{password}</strong></p>\n" +
+        "<p>It works once and expires in {minutes} minutes. Sign in with it at <a href=\"{loginUrl}\">{loginUrl}</a>, then choose a new password.</p>\n" +
+        "<p>If you didn't ask for this, ignore this email. Your current password keeps working.</p>";
+}
