@@ -125,7 +125,7 @@ public class ResetService
             return "the account is disabled";
         }
 
-        if (policy?.IsAdministrator == true && !c.AllowAdmins)
+        if (policy?.IsAdministrator == true && !c.AllowAdmins && !c.AdminResetToLog)
         {
             return "administrators can't reset by email (see the plugin's settings)";
         }
@@ -138,6 +138,10 @@ public class ResetService
         return null;
     }
 
+    /// <summary>True when this account's reset link goes to the server log instead of email (administrators, by default).</summary>
+    public bool UsesLog(PluginConfiguration c, User user) =>
+        !c.AllowAdmins && c.AdminResetToLog && _users.GetUserDto(user, null).Policy?.IsAdministrator == true;
+
     private async Task<string> SendAsync(PluginConfiguration c, User user, string fallbackBase, bool fromSignIn, CancellationToken ct)
     {
         var why = Ineligible(c, user);
@@ -146,7 +150,8 @@ public class ResetService
             throw new InvalidOperationException(char.ToUpperInvariant(why[0]) + why[1..] + ".");
         }
 
-        if (!Mailer.IsConfigured(c))
+        var toLog = UsesLog(c, user);
+        if (!toLog && !Mailer.IsConfigured(c))
         {
             throw new InvalidOperationException("Email isn't set up in the plugin's settings.");
         }
@@ -156,6 +161,26 @@ public class ResetService
         if (fromSignIn && record?.TokenSentUtc is DateTime sent && DateTime.UtcNow - sent < TimeSpan.FromMinutes(wait))
         {
             throw new InvalidOperationException($"a reset link was sent less than {wait} minutes ago");
+        }
+
+        if (toLog)
+        {
+            var logMinutes = LinkMinutes(c);
+            var logToken = ResetToken.Generate();
+            _store.Update(user.Id, r =>
+            {
+                r.TokenHash = ResetToken.Hash(logToken);
+                r.TokenSentUtc = DateTime.UtcNow;
+                r.TokenExpiresUtc = DateTime.UtcNow.AddMinutes(logMinutes);
+            });
+
+            // Warning level so it shows in `docker logs` and the Dashboard's log viewer with Jellyfin's default logging.
+            _logger.LogWarning(
+                "PASSWORD RESET for administrator {User}: open {Link} within {Minutes} minutes to choose a new password. The link works once. If you didn't ask for this, ignore it; the current password keeps working.",
+                user.Username,
+                PublicBase(c, fallbackBase) + "/PasswordReset/Reset#" + logToken,
+                logMinutes);
+            return "the server log";
         }
 
         var found = await _emails.FindAsync(c, user.Id, ct).ConfigureAwait(false);

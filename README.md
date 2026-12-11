@@ -25,7 +25,7 @@ Requires **Jellyfin 12**. No other plugins are needed.
 - Set **Public Jellyfin address** on the Reset tab (e.g. `https://jellyfin.example.com`) so links in emails always point at the address people use. Left blank, links use the address the reset was asked for on.
 - The link's token comes after `#`, so it never reaches the server's logs or a reverse proxy. Only a SHA-256 hash of it is kept, in `plugins/configurations/PasswordReset/users.json`, together with any email addresses saved in the plugin.
 - The page to ask for a reset is at `/PasswordReset/Forgot`, so you can share it directly.
-- Administrators can't reset by email unless you allow it. Disabled accounts and accounts that sign in through LDAP or SSO are never reset.
+- Administrators can't reset by email unless you allow it. Instead, by default, an administrator's reset link is written to Jellyfin's log as a warning starting `PASSWORD RESET` (find it with `docker logs jellyfin 2>&1 | grep "PASSWORD RESET"` or in Dashboard → Logs), so only someone with access to the server can use it. Disabled accounts and accounts that sign in through LDAP or SSO are never reset.
 - Requests are limited per IP address and per account. All devices are signed out once the new password is chosen (can be switched off).
 - The reset itself happens in a browser, so it works whatever app people normally use. The "Forgot password" redirect and the "add your email" prompt are added to Jellyfin's web client (and the apps built on it, such as Jellyfin for Android and the desktop apps); apps with their own sign-in screen (Infuse, Swiftfin, TV apps) don't show them, so share the `/PasswordReset/Forgot` link with those users.
 

@@ -173,7 +173,7 @@ public class PasswordResetController : ControllerBase
 
         var record = _store.Get(user.Id);
         var needsEmail = false;
-        if (c.RequireEmailAtLogin && _reset.Ineligible(c, user) is null)
+        if (c.RequireEmailAtLogin && _reset.Ineligible(c, user) is null && !_reset.UsesLog(c, user))
         {
             var found = await _emails.FindAsync(c, user.Id, ct).ConfigureAwait(false);
             // Source Seerr with no address means Seerr couldn't be reached; don't nag then.
@@ -260,7 +260,8 @@ public class PasswordResetController : ControllerBase
                 linkPending = pending,
                 linkExpiresUtc = pending ? r!.TokenExpiresUtc : null,
                 mustChangePassword = r?.MustChangePassword == true,
-                cantReset = _reset.Ineligible(c, u)
+                cantReset = _reset.Ineligible(c, u),
+                viaLog = _reset.UsesLog(c, u)
             };
         }).ToList();
         return Ok(new { users = list, seerrError = SeerrClient.IsConfigured(c) ? _emails.SeerrError : null });
@@ -296,7 +297,7 @@ public class PasswordResetController : ControllerBase
         try
         {
             var to = await _reset.AdminSendAsync(id, FallbackBase, ct).ConfigureAwait(false);
-            return Ok(new { message = $"Sent a reset link to {to}." });
+            return Ok(new { message = to == "the server log" ? "Wrote a reset link to the server log (docker logs, or Dashboard → Logs)." : $"Sent a reset link to {to}." });
         }
         catch (KeyNotFoundException ex)
         {

@@ -12,6 +12,12 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Let administrator accounts reset their password by email too.</summary>
     public bool AllowAdmins { get; set; }
 
+    /// <summary>
+    /// When administrators can't reset by email, write their reset link to the server log (docker logs) instead, so someone
+    /// with access to the server can still get back in.
+    /// </summary>
+    public bool AdminResetToLog { get; set; } = true;
+
     /// <summary>Minutes a reset link works for.</summary>
     public int LinkMinutes { get; set; } = 30;
 
