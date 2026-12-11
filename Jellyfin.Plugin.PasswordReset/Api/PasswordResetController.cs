@@ -353,6 +353,39 @@ public class PasswordResetController : ControllerBase
         }
     }
 
+    /// <summary>Sends the reset email as people get it, filled in with sample values, so the template can be checked.</summary>
+    [HttpPost("Email/TestReset")]
+    [Authorize(Policy = "RequiresElevation")]
+    public async Task<IActionResult> TestResetEmail([FromBody] TestEmailBody body, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(body.To))
+        {
+            return BadRequest(new { error = "Enter an address to send the test to." });
+        }
+
+        var c = Config;
+        var publicBase = ResetService.PublicBase(c, FallbackBase);
+        var values = new Dictionary<string, string>
+        {
+            ["username"] = User.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value ?? "admin",
+            // A sample token: the link opens the real reset page, which says the link doesn't work.
+            ["resetUrl"] = publicBase + "/PasswordReset/Reset#sample-link-from-a-test-email",
+            ["minutes"] = ResetService.LinkMinutes(c).ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["serverName"] = _reset.ServerName,
+            ["loginUrl"] = publicBase + "/web/#/login"
+        };
+
+        try
+        {
+            await _mailer.SendAsync(c, body.To.Trim(), "[Test] " + Mailer.Fill(c.ResetSubject, values, false), Mailer.Fill(c.ResetBody, values, true), ct).ConfigureAwait(false);
+            return Ok(new { message = "Sent a sample reset email. Its link opens the reset page, which will say the link doesn't work, since it's only a sample." });
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return BadRequest(new { error = ex.InnerException is null ? ex.Message : ex.Message + " " + ex.InnerException.Message });
+        }
+    }
+
     [HttpGet("Email/Default")]
     [Authorize(Policy = "RequiresElevation")]
     public IActionResult DefaultEmail() => Ok(new { subject = PluginConfiguration.DefaultSubject, body = PluginConfiguration.DefaultBody });

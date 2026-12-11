@@ -152,6 +152,10 @@
                 <div class="fieldDescription">Placeholders like {resetUrl} and {username} are filled in.</div>
                 <div class="pr-more">{username}: their username. {resetUrl}: the reset link. {minutes}: how long the link works. {serverName}: your server's name. {loginUrl}: the sign-in page. Keep {resetUrl} in the message, or people can't reset their password.</div>
                 <button is="emby-button" type="button" id="DefaultTemplateBtn" class="raised emby-button"><span>Use the default email</span></button>
+                <div class="inputContainer" style="margin-top:1em"><input is="emby-input" type="email" id="TestResetTo" label="Send a sample reset email to" /></div>
+                <button is="emby-button" type="button" id="TestResetBtn" class="raised emby-button"><span>Save and send sample</span></button>
+                <div class="fieldDescription">Sends this email as people get it, with a sample link.</div>
+                <div class="pr-msg" id="TestResetMsg"></div>
             </div>
 
             <!-- ============ Seerr ============ -->
@@ -380,6 +384,13 @@
                 save().then(function () { return api('POST', 'PasswordReset/Email/Test', { To: $('TestEmailTo').value }); })
                     .then(function (r) { say('EmailMsg', r.message, 'ok'); }, function (err) { return errorText(err).then(function (t) { say('EmailMsg', t, 'err'); }); });
             });
+
+            $('TestResetBtn').addEventListener('click', function () {
+                say('TestResetMsg', 'Sending…');
+                save().then(function () { return api('POST', 'PasswordReset/Email/TestReset', { To: $('TestResetTo').value }); })
+                    .then(function (r) { say('TestResetMsg', r.message, 'ok'); }, function (err) { return errorText(err).then(function (t) { say('TestResetMsg', t, 'err'); }); });
+            });
+            $('TestEmailTo').addEventListener('change', function () { if (!$('TestResetTo').value) $('TestResetTo').value = $('TestEmailTo').value; });
 
             $('ImportArBtn').addEventListener('click', function () {
                 api('GET', 'PasswordReset/Import/AccountRequests').then(function (r) {
