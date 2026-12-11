@@ -7,37 +7,38 @@
   <meta name="referrer" content="no-referrer">
   <title>Choose a new password</title>
   <link rel="stylesheet" href="Assets/style.css">
+  <link rel="stylesheet" href="Assets/custom.css">
 </head>
-<body>
-  <main class="ar-card">
-    <div id="Checking"><p class="ar-sub">Checking your link…</p></div>
+<body class="pr-page pr-reset">
+  <main class="pr-card">
+    <div id="Checking"><p class="pr-sub">Checking your link…</p></div>
 
-    <div id="Expired" class="ar-hidden">
+    <div id="Expired" class="pr-hidden">
       <h1>This link doesn't work any more</h1>
-      <p class="ar-sub">Reset links work once and expire after <span class="Minutes">30</span> minutes. Ask for a new one and use the newest email.</p>
-      <p><a class="ar-btn" href="Forgot">Send a new link</a></p>
+      <p class="pr-sub">Reset links work once and expire after <span class="Minutes">30</span> minutes. Ask for a new one and use the newest email.</p>
+      <p><a class="pr-btn" href="Forgot">Send a new link</a></p>
     </div>
 
-    <form id="Form" class="ar-hidden" novalidate autocomplete="on" action="#" method="post">
+    <form id="Form" class="pr-hidden" novalidate autocomplete="on" action="#" method="post">
       <h1>Choose a new password</h1>
-      <p class="ar-sub">For <strong id="Who"></strong> on <span id="Server">Jellyfin</span>.</p>
-      <input class="ar-honey" type="text" id="Username" name="username" autocomplete="username" tabindex="-1" aria-hidden="true" readonly>
+      <p class="pr-sub">For <strong id="Who"></strong> on <span id="Server">Jellyfin</span>.</p>
+      <input class="pr-honey" type="text" id="Username" name="username" autocomplete="username" tabindex="-1" aria-hidden="true" readonly>
       <label><span>New password</span><input type="password" id="Password" name="new-password" autocomplete="new-password" maxlength="256" required></label>
       <ul class="pr-rules" id="Rules"></ul>
       <label><span>Confirm new password</span><input type="password" id="Confirm" name="confirm-password" autocomplete="new-password" maxlength="256" required></label>
-      <div class="ar-error" id="Error" role="alert"></div>
-      <div class="ar-actions"><button type="submit" class="primary" id="SaveBtn">Save new password</button></div>
+      <div class="pr-error" id="Error" role="alert"></div>
+      <div class="pr-actions"><button type="submit" class="primary" id="SaveBtn">Save new password</button></div>
     </form>
 
-    <div id="Done" class="ar-done ar-hidden">
-      <div class="ar-icon">✓</div>
+    <div id="Done" class="pr-done pr-hidden">
+      <div class="pr-icon">✓</div>
       <h2>Password changed</h2>
       <p>Sign in with your new password.</p>
-      <p id="SignedOut" class="ar-hint ar-hidden">You've been signed out on your other devices.</p>
-      <p><a class="ar-btn" href="../web/#/login">Go to sign in</a></p>
+      <p id="SignedOut" class="pr-hint pr-hidden">You've been signed out on your other devices.</p>
+      <p><a class="pr-btn" href="../web/#/login">Go to sign in</a></p>
     </div>
 
-    <p class="ar-foot" id="Foot"><a href="../web/#/login">Back to sign in</a></p>
+    <p class="pr-foot" id="Foot"><a href="../web/#/login">Back to sign in</a></p>
   </main>
   <script>window.PasswordResetPage = /*SETTINGS*/null;</script>
   <script src="Assets/reset.js"></script>

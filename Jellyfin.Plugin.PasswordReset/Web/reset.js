@@ -3,7 +3,7 @@
     var S = window.PasswordResetPage || {};
     var R = S.rules || { minLength: 8 };
     function $(id) { return document.getElementById(id); }
-    function show(id) { ['Checking', 'Expired', 'Form', 'Done'].forEach(function (x) { $(x).classList.toggle('ar-hidden', x !== id); }); }
+    function show(id) { ['Checking', 'Expired', 'Form', 'Done'].forEach(function (x) { $(x).classList.toggle('pr-hidden', x !== id); }); }
 
     // The token is after the # so it never reaches server logs. Take it off the address bar straight away.
     var token = decodeURIComponent((location.hash || '').replace(/^#/, ''));
@@ -45,7 +45,7 @@
 
     if (!token) { show('Expired'); return; }
     post('Reset/Check', { Token: token }).then(function (j) {
-        if (!j.httpOk && j.error) { show('Expired'); $('Expired').querySelector('.ar-sub').textContent = j.error; return; }
+        if (!j.httpOk && j.error) { show('Expired'); $('Expired').querySelector('.pr-sub').textContent = j.error; return; }
         if (!j.valid) { show('Expired'); return; }
         username = j.username || '';
         $('Who').textContent = username;
@@ -68,8 +68,8 @@
         post('Reset/Complete', { Token: token, Password: pw, Confirm: confirm }).then(function (j) {
             if (j.httpOk) {
                 show('Done');
-                $('Foot').classList.add('ar-hidden');
-                if (S.signsOut) $('SignedOut').classList.remove('ar-hidden');
+                $('Foot').classList.add('pr-hidden');
+                if (S.signsOut) $('SignedOut').classList.remove('pr-hidden');
                 return;
             }
             if (j.expired) { show('Expired'); return; }

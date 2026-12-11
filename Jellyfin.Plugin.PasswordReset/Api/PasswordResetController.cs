@@ -51,7 +51,7 @@ public class PasswordResetController : ControllerBase
     [AllowAnonymous]
     public IActionResult Client()
     {
-        var settings = JsonSerializer.Serialize(new { enabled = Config.Enabled, baseUrl = _reset.BaseUrl }, WebJson);
+        var settings = JsonSerializer.Serialize(new { enabled = Config.Enabled, baseUrl = _reset.BaseUrl, cssVersion = CssVersion(Config.CustomCss) }, WebJson);
         Response.Headers.CacheControl = "no-cache";
         return Content("window.PasswordResetSettings = " + settings + ";\n" + ReadResource("client.js"), "text/javascript; charset=utf-8");
     }
@@ -121,6 +121,13 @@ public class PasswordResetController : ControllerBase
             "style.css" => "text/css",
             _ => null
         };
+        if (name == "custom.css")
+        {
+            // The administrator's Appearance setting, loaded after the plugin's own styles.
+            Response.Headers.CacheControl = "no-cache";
+            return Content(Config.CustomCss ?? string.Empty, "text/css; charset=utf-8");
+        }
+
         if (type is null)
         {
             return NotFound();
@@ -425,6 +432,9 @@ public class PasswordResetController : ControllerBase
             return BadRequest(new { error = "Couldn't read the Account Requests settings: " + ex.Message });
         }
     }
+
+    private static string CssVersion(string? css)
+        => string.IsNullOrEmpty(css) ? "0" : Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(css)))[..12];
 
     private ContentResult Page(string resource, object settings)
     {

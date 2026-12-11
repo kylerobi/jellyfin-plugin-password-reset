@@ -6,9 +6,9 @@
     if (S.serverName) document.title = 'Forgot your ' + S.serverName + ' password?';
     $('Minutes').textContent = S.minutes || 30;
     if (!S.enabled) {
-        $('Form').classList.add('ar-hidden');
-        $('Intro').classList.add('ar-hidden');
-        $('Off').classList.remove('ar-hidden');
+        $('Form').classList.add('pr-hidden');
+        $('Intro').classList.add('pr-hidden');
+        $('Off').classList.remove('pr-hidden');
     }
 
     // Prefill from ?u= so the sign-in page can pass along what was typed.
@@ -30,9 +30,9 @@
                 });
             })
             .then(function () {
-                $('Ask').classList.add('ar-hidden');
-                $('SignInLink').parentNode.classList.add('ar-hidden');
-                $('Done').classList.remove('ar-hidden');
+                $('Ask').classList.add('pr-hidden');
+                $('SignInLink').parentNode.classList.add('pr-hidden');
+                $('Done').classList.remove('pr-hidden');
             })
             .catch(function (x) {
                 $('Error').textContent = x.message;

@@ -1,25 +1,33 @@
-/* Matches the server theme: green #096b48, 2rem rounding, black blurred box, sign-in style inputs. */
+/* Default look (matches a green, rounded Jellyfin theme). Every colour and size comes from the
+   --pr-* variables below; the plugin's Appearance setting can override them. */
 :root {
-  --bg: #101010;
-  --box: #000000bf;
-  --field: #333;
-  --text: #dbdbdb;
-  --muted: #a8a8a8;
-  --accent: #096b48;
-  --accent-hi: #0b8259;
-  --shine: #fff3;
-  --round: 2rem;
-  --err: #ff7a7a;
-  --ok: #5dd000;
+  --pr-bg: #101010;
+  --pr-background: url('../Branding/Splashscreen?format=jpg&foregroundLayer=20.0');
+  --pr-box: #000000bf;
+  --pr-blur: 16px;
+  --pr-round: 2rem;
+  --pr-field: #333;
+  --pr-field-focus: var(--pr-accent);
+  --pr-label: var(--pr-accent);
+  --pr-text: #dbdbdb;
+  --pr-heading: #fff;
+  --pr-muted: #a8a8a8;
+  --pr-accent: #096b48;
+  --pr-accent-hover: #0b8259;
+  --pr-button-text: #fff;
+  --pr-shine: #fff3;
+  --pr-error: #ff7a7a;
+  --pr-ok: #5dd000;
+  --pr-font: "Noto Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; min-height: 100%; }
 body {
-  background: var(--bg) url('../Branding/Splashscreen?format=jpg&foregroundLayer=20.0') top left / 200% fixed;
+  background: var(--pr-background) top left / 200% fixed, var(--pr-bg);
   animation: pr-pan 150s infinite alternate;
-  color: var(--text);
-  font: 16px/1.5 "Noto Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--pr-text);
+  font: 16px/1.5 var(--pr-font);
   display: flex; align-items: center; justify-content: center;
   min-height: 100vh; padding: 24px 16px;
 }
@@ -30,62 +38,62 @@ body {
   100% { background-position: top left; }
 }
 @media (prefers-reduced-motion: reduce) { body { animation: none; } }
-.ar-card {
-  width: 100%; max-width: 480px; background: var(--box);
-  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
-  border-radius: var(--round); padding: 3em 2.6em 2.2em;
-  box-shadow: inset 0 1px var(--shine), 0 10px 40px rgba(0, 0, 0, .45);
+.pr-card {
+  width: 100%; max-width: 480px; background: var(--pr-box);
+  -webkit-backdrop-filter: blur(var(--pr-blur)); backdrop-filter: blur(var(--pr-blur));
+  border-radius: var(--pr-round); padding: 3em 2.6em 2.2em;
+  box-shadow: inset 0 1px var(--pr-shine), 0 10px 40px rgba(0, 0, 0, .45);
 }
-h1 { font-size: 32px; line-height: 1.2; margin: 0 0 .4em; font-weight: 700; text-align: left; }
-h2 { font-size: 1.6em; margin: .2em 0 .4em; font-weight: 700; }
-.ar-sub { color: var(--muted); margin: 0 0 1.6em; }
-.ar-sub strong { color: var(--text); }
+h1 { font-size: 32px; line-height: 1.2; margin: 0 0 .4em; font-weight: 700; text-align: left; color: var(--pr-heading); }
+h2 { font-size: 1.6em; margin: .2em 0 .4em; font-weight: 700; color: var(--pr-heading); }
+.pr-sub { color: var(--pr-muted); margin: 0 0 1.6em; }
+.pr-sub strong { color: var(--pr-text); }
 
-/* Fields look like the sign-in page: a #333 pill 4em tall, small green label at the top, green when focused. */
+/* Fields: a pill 4em tall with a small label at the top; the pill takes the focus colour while typing. */
 label {
   display: block; position: relative; height: 4em; margin: 0 0 1.4em;
-  background: var(--field); border-radius: var(--round); transition: background .2s ease;
+  background: var(--pr-field); border-radius: var(--pr-round); transition: background .2s ease;
 }
 label > span {
   position: absolute; top: .55em; left: 1.6em; font-size: .8em; font-weight: 400;
-  color: var(--accent); pointer-events: none; transition: color .2s ease;
+  color: var(--pr-label); pointer-events: none; transition: color .2s ease;
 }
 input[type=text], input[type=email], input[type=password] {
   width: 100%; height: 100%; padding: 1.35em 1.45em .35em; font: inherit; font-size: 1.1em;
-  color: #fff; background: transparent; border: 0; border-radius: var(--round); outline: none;
+  color: #fff; background: transparent; border: 0; border-radius: var(--pr-round); outline: none;
 }
-label:focus-within { background: var(--accent); }
+label:focus-within { background: var(--pr-field-focus); }
 label:focus-within > span { color: #fff; }
-label:has(input.bad) { box-shadow: inset 0 0 0 2px var(--err); }
-input:-webkit-autofill { -webkit-text-fill-color: #fff; -webkit-box-shadow: 0 0 0 100px var(--field) inset; transition: background-color 9999s; }
-label:focus-within input:-webkit-autofill { -webkit-box-shadow: 0 0 0 100px var(--accent) inset; }
+label:has(input.bad) { box-shadow: inset 0 0 0 2px var(--pr-error); }
+input:-webkit-autofill { -webkit-text-fill-color: #fff; -webkit-box-shadow: 0 0 0 100px var(--pr-field) inset; transition: background-color 9999s; }
+label:focus-within input:-webkit-autofill { -webkit-box-shadow: 0 0 0 100px var(--pr-field-focus) inset; }
 
-.ar-hint { font-size: .85em; color: var(--muted); margin-top: .3em; }
-.ar-error { color: var(--err); min-height: 1.4em; margin: -.4em 0 .8em; padding: 0 1.2em; font-size: .95em; }
-.ar-actions { display: flex; gap: 10px; align-items: center; margin-top: .4em; }
-button, .ar-btn {
+.pr-hint { font-size: .85em; color: var(--pr-muted); margin-top: .3em; }
+.pr-error { color: var(--pr-error); min-height: 1.4em; margin: -.4em 0 .8em; padding: 0 1.2em; font-size: .95em; }
+.pr-actions { display: flex; gap: 10px; align-items: center; margin-top: .4em; }
+button, .pr-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: .4em; padding: .85em 1.6em;
-  font: inherit; font-size: 1.1em; font-weight: 600; border-radius: var(--round); border: 0; cursor: pointer;
-  text-decoration: none; background: var(--accent); color: #fff;
-  box-shadow: inset 0 1px var(--shine); transition: background .15s ease;
+  font: inherit; font-size: 1.1em; font-weight: 600; border-radius: var(--pr-round); border: 0; cursor: pointer;
+  text-decoration: none; background: var(--pr-accent); color: var(--pr-button-text);
+  box-shadow: inset 0 1px var(--pr-shine); transition: background .15s ease;
 }
-button:hover, .ar-btn:hover { background: var(--accent-hi); }
-button:focus-visible, .ar-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-button.primary, .ar-btn.primary { flex: 1; }
+button:hover, .pr-btn:hover { background: var(--pr-accent-hover); }
+button:focus-visible, .pr-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.pr-actions button { flex: 1; }
 button:disabled { opacity: .6; cursor: default; }
-.ar-foot { text-align: center; margin-top: 1.6em; font-size: .9em; color: var(--muted); }
-.ar-foot a { color: var(--text); text-decoration: none; padding: .4em 1em; border-radius: var(--round); }
-.ar-foot a:hover { background: var(--shine); }
-.ar-hidden { display: none !important; }
-.ar-honey { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
-.ar-done { text-align: center; }
-.ar-done .ar-icon {
+.pr-foot { text-align: center; margin-top: 1.6em; font-size: .9em; color: var(--pr-muted); }
+.pr-foot a { color: var(--pr-text); text-decoration: none; padding: .4em 1em; border-radius: var(--pr-round); }
+.pr-foot a:hover { background: var(--pr-shine); }
+.pr-hidden { display: none !important; }
+.pr-honey { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.pr-done { text-align: center; }
+.pr-icon {
   width: 2.2em; height: 2.2em; margin: 0 auto .3em; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-  font-size: 2.4em; line-height: 1; background: var(--accent); color: #fff; box-shadow: inset 0 1px var(--shine);
+  font-size: 2.4em; line-height: 1; background: var(--pr-accent); color: var(--pr-button-text); box-shadow: inset 0 1px var(--pr-shine);
 }
-@media (max-width: 480px) { .ar-card { padding: 2.2em 1.4em 1.6em; } h1 { font-size: 26px; } }
+@media (max-width: 480px) { .pr-card { padding: 2.2em 1.4em 1.6em; } h1 { font-size: 26px; } }
 ul.pr-rules { list-style: none; margin: -.6em 0 1.4em; padding: 0 1.2em; font-size: .88em; }
-ul.pr-rules li { color: var(--muted); margin: .15em 0; }
+ul.pr-rules li { color: var(--pr-muted); margin: .15em 0; }
 ul.pr-rules li::before { content: "\25CB"; display: inline-block; width: 1.4em; }
-ul.pr-rules li.ok { color: var(--ok); }
+ul.pr-rules li.ok { color: var(--pr-ok); }
 ul.pr-rules li.ok::before { content: "\2713"; }

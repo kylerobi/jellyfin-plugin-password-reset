@@ -37,6 +37,10 @@ Port 587 with STARTTLS works with most providers (Gmail, iCloud, Outlook, Fastma
 
 Enter Seerr's address as Jellyfin reaches it (for example `http://seerr:5055` on the same Docker network) and its API key (Seerr → Settings → General). Seerr fills in the username as the email for imported Jellyfin users, so only real addresses are used.
 
+### Appearance
+
+The Forgot password page, the reset page and the add-your-email prompt can be restyled from the plugin's **Appearance** tab. Its Custom CSS is added after the plugin's own styles. The quickest change is to override the `--pr-*` variables in a `:root { }` block (for example `--pr-accent` for the button and field colour, `--pr-round` for corner rounding, `--pr-background` for the page background). The tab lists every variable and selector. Jellyfin's own Custom CSS doesn't reach the two pages, because they're separate from the web client.
+
 ## Building
 
 `./build.sh` builds with Docker, or `dotnet publish Jellyfin.Plugin.PasswordReset/Jellyfin.Plugin.PasswordReset.csproj -c Release` with the .NET 10 SDK.

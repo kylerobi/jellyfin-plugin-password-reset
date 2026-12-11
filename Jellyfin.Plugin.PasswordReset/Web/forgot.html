@@ -6,29 +6,30 @@
   <meta name="robots" content="noindex">
   <title>Forgot your password?</title>
   <link rel="stylesheet" href="Assets/style.css">
+  <link rel="stylesheet" href="Assets/custom.css">
 </head>
-<body>
-  <main class="ar-card">
+<body class="pr-page pr-forgot">
+  <main class="pr-card">
     <div id="Ask">
       <h1>Forgot your password?</h1>
-      <p class="ar-sub" id="Intro">Enter your username or email address. We'll email you a link to choose a new password.</p>
-      <div id="Off" class="ar-hidden"><p>Password reset by email is turned off on this server. Ask the server owner for help.</p></div>
+      <p class="pr-sub" id="Intro">Enter your username or email address. We'll email you a link to choose a new password.</p>
+      <div id="Off" class="pr-hidden"><p>Password reset by email is turned off on this server. Ask the server owner for help.</p></div>
       <form id="Form" novalidate autocomplete="on">
         <label><span>Username or email</span><input type="text" id="Identifier" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254" required></label>
-        <div class="ar-error" id="Error" role="alert"></div>
-        <div class="ar-actions"><button type="submit" class="primary" id="SendBtn">Email me a reset link</button></div>
+        <div class="pr-error" id="Error" role="alert"></div>
+        <div class="pr-actions"><button type="submit" class="primary" id="SendBtn">Email me a reset link</button></div>
       </form>
     </div>
 
-    <div id="Done" class="ar-done ar-hidden">
-      <div class="ar-icon">✉</div>
+    <div id="Done" class="pr-done pr-hidden">
+      <div class="pr-icon">✉</div>
       <h2>Check your email</h2>
       <p>If that account has an email address, a reset link is on its way. Open it to choose a new password. It works once and expires in <span id="Minutes">30</span> minutes.</p>
-      <p class="ar-hint">Nothing after a few minutes? Check your spam folder, or ask the server owner. Your current password keeps working until you choose a new one.</p>
-      <p><a class="ar-btn" id="SignInBtn" href="../web/#/login">Go to sign in</a></p>
+      <p class="pr-hint">Nothing after a few minutes? Check your spam folder, or ask the server owner. Your current password keeps working until you choose a new one.</p>
+      <p><a class="pr-btn" id="SignInBtn" href="../web/#/login">Go to sign in</a></p>
     </div>
 
-    <p class="ar-foot"><a id="SignInLink" href="../web/#/login">Back to sign in</a></p>
+    <p class="pr-foot"><a id="SignInLink" href="../web/#/login">Back to sign in</a></p>
   </main>
   <script>window.PasswordResetPage = /*SETTINGS*/null;</script>
   <script src="Assets/forgot.js"></script>

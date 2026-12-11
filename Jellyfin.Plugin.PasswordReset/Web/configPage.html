@@ -38,6 +38,10 @@
                 #PasswordResetPage .prInfoPopup { display: none; position: absolute; left: -.5em; top: calc(100% + 6px); z-index: 1000; width: max-content; max-width: min(30em, 85vw); padding: .7em .9em; background: #202020; color: #eee; border: 1px solid rgba(255,255,255,.2); border-radius: .4em; box-shadow: 0 4px 14px rgba(0,0,0,.5); font-size: .85rem; line-height: 1.45; text-align: left; white-space: normal; cursor: auto; }
                 #PasswordResetPage .prInfo:hover > .prInfoPopup, #PasswordResetPage .prInfo:focus-within > .prInfoPopup, #PasswordResetPage .prInfo.open > .prInfoPopup { display: block; }
                 #PasswordResetPage .pr-more { display: none; }
+                #PasswordResetPage table.pr-ref { margin-bottom: 1em; }
+                #PasswordResetPage table.pr-ref td { padding: .4em .5em; font-size: .92em; }
+                #PasswordResetPage table.pr-ref code { white-space: nowrap; }
+                #PasswordResetPage #CssPreview { margin-left: .4em; }
                 #PasswordResetPage .prInfoPopup a { color: #00a4dc; }
             </style>
 
@@ -47,6 +51,7 @@
                 <button is="emby-button" type="button" class="raised emby-button" data-tab="rules"><span>Password rules</span></button>
                 <button is="emby-button" type="button" class="raised emby-button" data-tab="email"><span>Email</span></button>
                 <button is="emby-button" type="button" class="raised emby-button" data-tab="seerr"><span>Seerr</span></button>
+                <button is="emby-button" type="button" class="raised emby-button" data-tab="look"><span>Appearance</span></button>
             </div>
 
             <!-- ============ Users ============ -->
@@ -183,6 +188,61 @@
                 </div>
                 <button is="emby-button" type="button" id="TestSeerrBtn" class="raised emby-button"><span>Save and test</span></button>
                 <div class="pr-msg" id="SeerrMsg"></div>
+            </div>
+
+
+            <!-- ============ Appearance ============ -->
+            <div class="pr-tab" data-tab="look">
+                <h2 class="sectionTitle" style="margin-top:.5em">Custom CSS</h2>
+                <div class="inputContainer"><textarea class="pr-code" data-key="CustomCss" id="CustomCss" rows="12" spellcheck="false" placeholder=":root {&#10;  --pr-accent: #00a4dc;&#10;}"></textarea></div>
+                <div class="fieldDescription">Added after the plugin's own styles on the Forgot password page, the reset page and the add-your-email prompt. Save, then reload the page to see it.</div>
+                <div class="pr-more">The Forgot password and reset pages are separate pages, so Jellyfin's own Custom CSS (Dashboard → General → Branding) doesn't reach them. Put changes for them here. The add-your-email prompt shows inside the web client, so it gets both: Jellyfin's CSS and this. If both set the same thing, this one wins. Signed-out visitors download this CSS, so don't put anything private in it.</div>
+                <button is="emby-button" type="button" id="CssExampleBtn" class="raised emby-button"><span>Insert example</span></button>
+                <a is="emby-linkbutton" class="raised emby-button" id="CssPreview" target="_blank" rel="noopener" href="#"><span>Open the Forgot password page</span></a>
+
+                <h2 class="sectionTitle">Colours and sizes</h2>
+                <p class="fieldDescription" style="margin-top:0">The easiest way to restyle everything: set these in a <code>:root { }</code> block. Each one changes the pages and the prompt.</p>
+                <table class="pr-users pr-ref">
+                    <thead><tr><th>Variable</th><th>Default</th><th>What it changes</th></tr></thead>
+                    <tbody>
+                        <tr><td><code>--pr-accent</code></td><td><code>#096b48</code></td><td>Buttons, the done tick, field labels and focused fields</td></tr>
+                        <tr><td><code>--pr-accent-hover</code></td><td><code>#0b8259</code></td><td>Buttons under the mouse</td></tr>
+                        <tr><td><code>--pr-button-text</code></td><td><code>#fff</code></td><td>Text on buttons</td></tr>
+                        <tr><td><code>--pr-box</code></td><td><code>#000000bf</code></td><td>The box everything sits in</td></tr>
+                        <tr><td><code>--pr-blur</code></td><td><code>16px</code></td><td>Blur behind the box</td></tr>
+                        <tr><td><code>--pr-round</code></td><td><code>2rem</code></td><td>Corner rounding of the box, fields and buttons (<code>6px</code> for square-ish)</td></tr>
+                        <tr><td><code>--pr-field</code></td><td><code>#333</code></td><td>Field background</td></tr>
+                        <tr><td><code>--pr-field-focus</code></td><td>the accent</td><td>Field background while typing</td></tr>
+                        <tr><td><code>--pr-label</code></td><td>the accent</td><td>Field labels</td></tr>
+                        <tr><td><code>--pr-text</code></td><td><code>#dbdbdb</code></td><td>Normal text</td></tr>
+                        <tr><td><code>--pr-heading</code></td><td><code>#fff</code></td><td>Headings</td></tr>
+                        <tr><td><code>--pr-muted</code></td><td><code>#a8a8a8</code></td><td>Explanations and unmet password rules</td></tr>
+                        <tr><td><code>--pr-ok</code></td><td><code>#5dd000</code></td><td>Password rules that are met</td></tr>
+                        <tr><td><code>--pr-error</code></td><td><code>#ff7a7a</code></td><td>Error messages</td></tr>
+                        <tr><td><code>--pr-font</code></td><td>Noto Sans</td><td>Font</td></tr>
+                        <tr><td><code>--pr-bg</code></td><td><code>#101010</code></td><td>Page background colour (pages only)</td></tr>
+                        <tr><td><code>--pr-background</code></td><td>your splash screen</td><td>Page background image (pages only). <code>none</code> for a plain colour, or <code>url('https://…')</code></td></tr>
+                        <tr><td><code>--pr-backdrop</code></td><td><code>rgba(0,0,0,.55)</code></td><td>Dimming behind the prompt (prompt only)</td></tr>
+                    </tbody>
+                </table>
+
+                <h2 class="sectionTitle">Selectors</h2>
+                <p class="fieldDescription" style="margin-top:0">For anything the variables don't cover. On the pages, <code>body.pr-forgot</code> or <code>body.pr-reset</code> picks one page. In the web client, start the selector with <code>#prOverlay</code> so it only touches the prompt.</p>
+                <table class="pr-users pr-ref">
+                    <thead><tr><th>Selector</th><th>What it is</th></tr></thead>
+                    <tbody>
+                        <tr><td><code>.pr-card</code></td><td>The box</td></tr>
+                        <tr><td><code>h1</code>, <code>h2</code></td><td>Headings (the prompt uses <code>h2</code>)</td></tr>
+                        <tr><td><code>.pr-sub</code></td><td>The line under the heading</td></tr>
+                        <tr><td><code>label</code>, <code>label &gt; span</code>, <code>input</code></td><td>A field, its label and the text box inside it</td></tr>
+                        <tr><td><code>button</code>, <code>.pr-btn</code></td><td>Buttons, and links that look like buttons</td></tr>
+                        <tr><td><code>ul.pr-rules li</code>, <code>li.ok</code></td><td>Password rules list, and a rule that's met</td></tr>
+                        <tr><td><code>.pr-error</code></td><td>Error message</td></tr>
+                        <tr><td><code>.pr-foot a</code></td><td>"Back to sign in" and "Sign out" links</td></tr>
+                        <tr><td><code>.pr-icon</code></td><td>The ✉ and ✓ circles on the done screens (pages only)</td></tr>
+                        <tr><td><code>#Expired</code>, <code>#Done</code></td><td>The link-expired and finished screens (pages only)</td></tr>
+                    </tbody>
+                </table>
             </div>
 
             <div style="margin-top:2em" id="SaveRow">
@@ -342,6 +402,14 @@
                 $('PublicUrlWarn').textContent = $('PublicUrl').value.trim() ? '' : 'Not set: links use whatever address the reset was asked for on.';
             }
             $('PublicUrl').addEventListener('input', warnPublicUrl);
+
+            $('CssExampleBtn').addEventListener('click', function () {
+                var box = $('CustomCss');
+                var example = '/* Blue buttons and fields, less rounded, no background image */\n:root {\n  --pr-accent: #00a4dc;\n  --pr-accent-hover: #0090c4;\n  --pr-round: 8px;\n  --pr-background: none;\n}\n\n/* Hide the line under the heading on the Forgot page */\nbody.pr-forgot .pr-sub { display: none; }\n';
+                box.value = box.value.trim() ? box.value.replace(/\s*$/, '\n\n') + example : example;
+                box.focus();
+            });
+            $('CssPreview').href = ApiClient.getUrl('PasswordReset/Forgot');
 
             $('DefaultTemplateBtn').addEventListener('click', function () {
                 api('GET', 'PasswordReset/Email/Default').then(function (d) {

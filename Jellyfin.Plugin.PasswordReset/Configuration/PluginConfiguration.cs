@@ -87,6 +87,9 @@ public class PluginConfiguration : BasePluginConfiguration
 
     public string ResetBody { get; set; } = DefaultBody;
 
+    /// <summary>Gets or sets CSS added after the plugin's own styles on its pages and sign-in prompts.</summary>
+    public string CustomCss { get; set; } = string.Empty;
+
     public const string DefaultSubject = "Reset your {serverName} password";
 
     public const string DefaultBody =
