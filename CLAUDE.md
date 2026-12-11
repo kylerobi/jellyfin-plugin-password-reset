@@ -4,15 +4,11 @@ Jellyfin plugin (C#, `Jellyfin.Plugin.PasswordReset/`) that replaces the "Forgot
 
 ## Test builds before pull requests
 
-The maintainer installs and tests every plugin change on their own Jellyfin server **before** a pull request is opened:
+The maintainer tests every plugin change on their own Jellyfin server **before** a pull request is opened. Test builds go through the beta catalog, not zip files:
 
-1. Commit the change and push the working branch. **Don't open a PR yet.**
-2. Build a test zip (below) and send it to the maintainer as a file. Say:
-   - the version number
-   - what changed and what to test
-   - how to install it
-3. If sending a file isn't possible, give them the link to the branch's `Build` workflow run instead. The same build is under **Artifacts** there as `password-reset_<version>`.
-4. Open the PR only after the maintainer confirms the build works. If they report a problem, fix it on the same branch and repeat.
+1. Commit the change on the working branch and push it. **Don't open a PR yet.**
+2. Push the same commit to the `beta` branch (main + the change). The `beta` job publishes it to `manifest-beta.json`, and the maintainer installs it from the KyleRobi Beta catalog. Tell them the version number and what changed and what to test. Don't send zip files.
+3. Open the PR only after the maintainer confirms the build works. If they report a problem, fix it on the same branch and repeat.
 
 Changes that can't affect the DLL (docs only, for example) don't need a test build. Say so and open the PR directly.
 
@@ -60,7 +56,7 @@ To install a test build by hand:
 ## Releases
 
 - Versions below 1.0.0 (v0.x) are beta releases, listed in the KyleRobi Beta catalog. v1.0.0 is the first production release.
-- Beta builds: push to the `beta` branch (main + the change). The `beta` job publishes a pre-release tagged `beta-<version>` and adds it to `manifest-beta.json` on main, which the KyleRobi Beta catalog reads. Ask the maintainer before pushing `beta` unless they asked for it.
+- Beta builds: push to the `beta` branch (main + the change). The `beta` job publishes a pre-release tagged `beta-<version>` and adds it to `manifest-beta.json` on main, which the KyleRobi Beta catalog reads. Pushing `beta` is the normal way to hand the maintainer a test build.
 
 - Releases happen after the PR is merged, from the latest `main`. Claude publishes them with the **Publish release** button, but only after asking the maintainer and getting a yes each time:
   `gh api -X POST repos/kylerobi/jellyfin-plugin-password-reset/actions/workflows/build.yml/dispatches -f ref=main -f 'inputs[release_version]=X.Y.Z'`
