@@ -210,7 +210,8 @@
                         <tr><td><code>--pr-button-text</code></td><td><code>#fff</code></td><td>Text on buttons</td></tr>
                         <tr><td><code>--pr-box</code></td><td><code>#000000bf</code></td><td>The box everything sits in</td></tr>
                         <tr><td><code>--pr-blur</code></td><td><code>16px</code></td><td>Blur behind the box</td></tr>
-                        <tr><td><code>--pr-round</code></td><td><code>2rem</code></td><td>Corner rounding of the box, fields and buttons (<code>6px</code> for square-ish)</td></tr>
+                        <tr><td><code>--pr-round</code></td><td><code>2rem</code></td><td>Corner rounding of the box and buttons (<code>6px</code> for square-ish)</td></tr>
+                        <tr><td><code>--pr-field-round</code></td><td><code>8px</code></td><td>Corner rounding of the text boxes (<code>2rem</code> for pills)</td></tr>
                         <tr><td><code>--pr-field</code></td><td><code>#333</code></td><td>Field background</td></tr>
                         <tr><td><code>--pr-field-focus</code></td><td>the accent</td><td>Field background while typing</td></tr>
                         <tr><td><code>--pr-label</code></td><td>the accent</td><td>Field labels</td></tr>
@@ -405,7 +406,7 @@
 
             $('CssExampleBtn').addEventListener('click', function () {
                 var box = $('CustomCss');
-                var example = '/* Blue buttons and fields, less rounded, no background image */\n:root {\n  --pr-accent: #00a4dc;\n  --pr-accent-hover: #0090c4;\n  --pr-round: 8px;\n  --pr-background: none;\n}\n\n/* Hide the line under the heading on the Forgot page */\nbody.pr-forgot .pr-sub { display: none; }\n';
+                var example = '/* Blue buttons and fields, less rounded, no background image */\n:root {\n  --pr-accent: #00a4dc;\n  --pr-accent-hover: #0090c4;\n  --pr-round: 8px;\n  --pr-field-round: 4px;\n  --pr-background: none;\n}\n\n/* Hide the line under the heading on the Forgot page */\nbody.pr-forgot .pr-sub { display: none; }\n';
                 box.value = box.value.trim() ? box.value.replace(/\s*$/, '\n\n') + example : example;
                 box.focus();
             });
