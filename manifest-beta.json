@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "0.1.0.112",
+        "changelog": "Beta. See https://github.com/kylerobi/jellyfin-plugin-password-reset/releases/tag/beta-0.1.0.112",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/kylerobi/jellyfin-plugin-password-reset/releases/download/beta-0.1.0.112/password-reset_0.1.0.112.zip",
+        "checksum": "4ef4752e29d8c80508a1954bc12e7f61",
+        "timestamp": "2026-12-11T17:55:18Z"
+      },
+      {
         "version": "0.1.0.106",
         "changelog": "Beta. See https://github.com/kylerobi/jellyfin-plugin-password-reset/releases/tag/beta-0.1.0.106",
         "targetAbi": "12.0.0.0",
