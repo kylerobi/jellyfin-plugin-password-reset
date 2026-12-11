@@ -60,6 +60,7 @@ To install a test build by hand:
 ## Releases
 
 - Versions below 1.0.0 (v0.x) are beta releases, listed in the KyleRobi Beta catalog. v1.0.0 is the first production release.
+- Beta builds: push to the `beta` branch (main + the change). The `beta` job publishes a pre-release tagged `beta-<version>` and adds it to `manifest-beta.json` on main, which the KyleRobi Beta catalog reads. Ask the maintainer before pushing `beta` unless they asked for it.
 
 - Releases are made by the maintainer from GitHub, after the PR is merged: a new tag `vX.Y.Z` targeting the latest `main`.
 - Don't delete or recreate a release after the workflow has run: the zip is attached to the original release, so a recreated one has no download and Jellyfin fails to install it.
