@@ -85,25 +85,29 @@
         var st = document.createElement('style');
         st.id = 'prStyles';
         st.textContent =
-            '#prOverlay{position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.82);display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:8vh 16px 40px;box-sizing:border-box;font:16px/1.5 "Noto Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#eee}' +
+            '#prOverlay{position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.55);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;overflow:auto;padding:24px 16px;box-sizing:border-box;font:16px/1.5 "Noto Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#dbdbdb}' +
             '#prOverlay *{box-sizing:border-box}' +
-            '#prOverlay .pr-card{width:100%;max-width:440px;background:#1c1c1e;border:1px solid #333;border-radius:12px;padding:26px 26px 22px;box-shadow:0 10px 40px rgba(0,0,0,.5)}' +
-            '#prOverlay h2{margin:0 0 .3em;font-size:1.45em;font-weight:500}' +
-            '#prOverlay p.pr-sub{color:#a0a0a0;margin:0 0 1.2em}' +
-            '#prOverlay label{display:block;margin:0 0 1em}' +
-            '#prOverlay label>span{display:block;font-size:.9em;color:#a0a0a0;margin-bottom:.3em}' +
-            '#prOverlay input{width:100%;padding:.7em .8em;font:inherit;color:#eee;background:#2a2a2c;border:1px solid #444;border-radius:6px;outline:none}' +
-            '#prOverlay input:focus{border-color:#00a4dc;box-shadow:0 0 0 2px rgba(0,164,220,.25)}' +
-            '#prOverlay ul.pr-rules{list-style:none;margin:-.3em 0 1em;padding:0;font-size:.88em}' +
-            '#prOverlay ul.pr-rules li{color:#a0a0a0;margin:.15em 0}' +
+            '#prOverlay .pr-card{width:100%;max-width:480px;margin:auto;background:#000000bf;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border-radius:2rem;padding:2.6em 2.4em 2em;box-shadow:inset 0 1px #fff3,0 10px 40px rgba(0,0,0,.5)}' +
+            '#prOverlay h2{margin:0 0 .4em;font-size:28px;line-height:1.2;font-weight:700;color:#fff}' +
+            '#prOverlay p.pr-sub{color:#a8a8a8;margin:0 0 1.5em}' +
+            '#prOverlay label{display:block;position:relative;height:4em;margin:0 0 1.4em;background:#333;border-radius:2rem;transition:background .2s ease}' +
+            '#prOverlay label>span{position:absolute;top:.55em;left:1.6em;font-size:.8em;color:#096b48;pointer-events:none;transition:color .2s ease}' +
+            '#prOverlay label:focus-within{background:#096b48}' +
+            '#prOverlay label:focus-within>span{color:#fff}' +
+            '#prOverlay input{width:100%;height:100%;padding:1.35em 1.45em .35em;margin:0;font:inherit;font-size:1.1em;color:#fff;background:transparent;border:0;border-radius:2rem;outline:none;box-shadow:none}' +
+            '#prOverlay ul.pr-rules{list-style:none;margin:-.6em 0 1.4em;padding:0 1.2em;font-size:.88em}' +
+            '#prOverlay ul.pr-rules li{color:#a8a8a8;margin:.15em 0}' +
             '#prOverlay ul.pr-rules li:before{content:"\\25CB";display:inline-block;width:1.4em}' +
-            '#prOverlay ul.pr-rules li.ok{color:#52b54b}' +
+            '#prOverlay ul.pr-rules li.ok{color:#5dd000}' +
             '#prOverlay ul.pr-rules li.ok:before{content:"\\2713"}' +
-            '#prOverlay .pr-error{color:#ff6b6b;min-height:1.4em;margin:.2em 0 .8em;font-size:.95em}' +
-            '#prOverlay button{width:100%;padding:.75em 1.3em;font:inherit;font-weight:500;border-radius:6px;border:0;cursor:pointer;background:#00a4dc;color:#fff}' +
+            '#prOverlay .pr-error{color:#ff7a7a;min-height:1.4em;margin:-.4em 0 .8em;padding:0 1.2em;font-size:.95em}' +
+            '#prOverlay button{width:100%;padding:.85em 1.6em;font:inherit;font-size:1.1em;font-weight:600;border-radius:2rem;border:0;cursor:pointer;background:#096b48;color:#fff;box-shadow:inset 0 1px #fff3}' +
+            '#prOverlay button:hover{background:#0b8259}' +
+            '#prOverlay button:focus-visible{outline:2px solid #fff;outline-offset:2px}' +
             '#prOverlay button:disabled{opacity:.6;cursor:default}' +
-            '#prOverlay .pr-foot{text-align:center;margin-top:1.1em;font-size:.88em}' +
-            '#prOverlay .pr-foot a{color:#a0a0a0;cursor:pointer;text-decoration:underline}' +
+            '#prOverlay .pr-foot{text-align:center;margin-top:1.2em;font-size:.9em}' +
+            '#prOverlay .pr-foot a{color:#dbdbdb;cursor:pointer;text-decoration:none;padding:.4em 1em;border-radius:2rem}' +
+            '#prOverlay .pr-foot a:hover{background:#fff3}' +
             '#prOverlay .pr-hidden{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}';
         document.head.appendChild(st);
     }
