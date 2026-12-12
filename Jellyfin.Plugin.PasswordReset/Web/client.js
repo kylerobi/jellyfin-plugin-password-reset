@@ -1,6 +1,7 @@
 /* Password Reset plugin: added to Jellyfin's web client by the plugin.
    - Sends the sign-in page's "Forgot password" button to the plugin's reset page.
-   - After sign-in, asks for a new password (after a temporary one) or an email address, when the server says so. */
+   - After sign-in, asks for an email address when the server has none (and, for resets from version 0.1.0.x,
+     for a new password after a temporary one). */
 (function () {
     'use strict';
     if (window.__passwordResetLoaded) return;
@@ -84,27 +85,38 @@
         var st = document.createElement('style');
         st.id = 'prStyles';
         st.textContent =
-            '#prOverlay{position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.82);display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:8vh 16px 40px;box-sizing:border-box;font:16px/1.5 "Noto Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#eee}' +
+            ':root{--pr-box:#000000bf;--pr-blur:16px;--pr-round:2rem;--pr-field-round:8px;--pr-field:#333;--pr-field-focus:var(--pr-accent);--pr-label:var(--pr-accent);--pr-text:#dbdbdb;--pr-heading:#fff;--pr-muted:#a8a8a8;--pr-accent:#096b48;--pr-accent-hover:#0b8259;--pr-button-text:#fff;--pr-shine:#fff3;--pr-error:#ff7a7a;--pr-ok:#5dd000;--pr-font:"Noto Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--pr-backdrop:rgba(0,0,0,.55)}' +
+            '#prOverlay{position:fixed;inset:0;z-index:2147483000;background:var(--pr-backdrop);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;overflow:auto;padding:24px 16px;box-sizing:border-box;font:16px/1.5 var(--pr-font);color:var(--pr-text)}' +
             '#prOverlay *{box-sizing:border-box}' +
-            '#prOverlay .pr-card{width:100%;max-width:440px;background:#1c1c1e;border:1px solid #333;border-radius:12px;padding:26px 26px 22px;box-shadow:0 10px 40px rgba(0,0,0,.5)}' +
-            '#prOverlay h2{margin:0 0 .3em;font-size:1.45em;font-weight:500}' +
-            '#prOverlay p.pr-sub{color:#a0a0a0;margin:0 0 1.2em}' +
-            '#prOverlay label{display:block;margin:0 0 1em}' +
-            '#prOverlay label>span{display:block;font-size:.9em;color:#a0a0a0;margin-bottom:.3em}' +
-            '#prOverlay input{width:100%;padding:.7em .8em;font:inherit;color:#eee;background:#2a2a2c;border:1px solid #444;border-radius:6px;outline:none}' +
-            '#prOverlay input:focus{border-color:#00a4dc;box-shadow:0 0 0 2px rgba(0,164,220,.25)}' +
-            '#prOverlay ul.pr-rules{list-style:none;margin:-.3em 0 1em;padding:0;font-size:.88em}' +
-            '#prOverlay ul.pr-rules li{color:#a0a0a0;margin:.15em 0}' +
+            '#prOverlay .pr-card{width:100%;max-width:480px;margin:auto;background:var(--pr-box);-webkit-backdrop-filter:blur(var(--pr-blur));backdrop-filter:blur(var(--pr-blur));border-radius:var(--pr-round);padding:2.6em 2.4em 2em;box-shadow:inset 0 1px var(--pr-shine),0 10px 40px rgba(0,0,0,.5)}' +
+            '#prOverlay h2{margin:0 0 .4em;font-size:28px;line-height:1.2;font-weight:700;color:var(--pr-heading)}' +
+            '#prOverlay p.pr-sub{color:var(--pr-muted);margin:0 0 1.5em}' +
+            '#prOverlay label{display:block;position:relative;height:4em;margin:0 0 1.4em;background:var(--pr-field);border-radius:var(--pr-field-round);transition:background .2s ease}' +
+            '#prOverlay label>span{position:absolute;top:.55em;left:1.6em;font-size:.8em;color:var(--pr-label);pointer-events:none;transition:color .2s ease}' +
+            '#prOverlay label:focus-within{background:var(--pr-field-focus)}' +
+            '#prOverlay label:focus-within>span{color:#fff}' +
+            '#prOverlay input{width:100%;height:100%;padding:1.35em 1.45em .35em;margin:0;font:inherit;font-size:1.1em;color:#fff;background:transparent;border:0;border-radius:var(--pr-field-round);outline:none;box-shadow:none}' +
+            '#prOverlay ul.pr-rules{list-style:none;margin:-.6em 0 1.4em;padding:0 1.2em;font-size:.88em}' +
+            '#prOverlay ul.pr-rules li{color:var(--pr-muted);margin:.15em 0}' +
             '#prOverlay ul.pr-rules li:before{content:"\\25CB";display:inline-block;width:1.4em}' +
-            '#prOverlay ul.pr-rules li.ok{color:#52b54b}' +
+            '#prOverlay ul.pr-rules li.ok{color:var(--pr-ok)}' +
             '#prOverlay ul.pr-rules li.ok:before{content:"\\2713"}' +
-            '#prOverlay .pr-error{color:#ff6b6b;min-height:1.4em;margin:.2em 0 .8em;font-size:.95em}' +
-            '#prOverlay button{width:100%;padding:.75em 1.3em;font:inherit;font-weight:500;border-radius:6px;border:0;cursor:pointer;background:#00a4dc;color:#fff}' +
+            '#prOverlay .pr-error{color:var(--pr-error);min-height:1.4em;margin:-.4em 0 .8em;padding:0 1.2em;font-size:.95em}' +
+            '#prOverlay button{width:100%;padding:.85em 1.6em;font:inherit;font-size:1.1em;font-weight:600;border-radius:var(--pr-round);border:0;cursor:pointer;background:var(--pr-accent);color:var(--pr-button-text);box-shadow:inset 0 1px var(--pr-shine)}' +
+            '#prOverlay button:hover{background:var(--pr-accent-hover)}' +
+            '#prOverlay button:focus-visible{outline:2px solid #fff;outline-offset:2px}' +
             '#prOverlay button:disabled{opacity:.6;cursor:default}' +
-            '#prOverlay .pr-foot{text-align:center;margin-top:1.1em;font-size:.88em}' +
-            '#prOverlay .pr-foot a{color:#a0a0a0;cursor:pointer;text-decoration:underline}' +
+            '#prOverlay .pr-foot{text-align:center;margin-top:1.2em;font-size:.9em}' +
+            '#prOverlay .pr-foot a{color:var(--pr-text);cursor:pointer;text-decoration:none;padding:.4em 1em;border-radius:var(--pr-round)}' +
+            '#prOverlay .pr-foot a:hover{background:var(--pr-shine)}' +
             '#prOverlay .pr-hidden{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}';
         document.head.appendChild(st);
+        // The administrator's Appearance CSS loads after the defaults so it wins.
+        var link = document.createElement('link');
+        link.id = 'prCustomCss';
+        link.rel = 'stylesheet';
+        link.href = base + '/PasswordReset/Assets/custom.css?v=' + (S.cssVersion || '0');
+        document.head.appendChild(link);
     }
 
     function open(html) {
@@ -205,7 +217,7 @@
     function showEmail(me, note) {
         var el = open(
             '<h2>Add your email address</h2>' +
-            '<p class="pr-sub">' + (note ? esc(note) + ' ' : '') + esc(me.serverName || 'Jellyfin') + ' uses it to send you a temporary password if you ever forget yours. It isn’t shared or used for anything else.</p>' +
+            '<p class="pr-sub">' + (note ? esc(note) + ' ' : '') + esc(me.serverName || 'Jellyfin') + ' uses it to send you a reset link if you ever forget your password. It isn’t shared or used for anything else.</p>' +
             '<form id="prEmailForm" autocomplete="on" novalidate>' +
             '<label><span>Email</span><input type="email" id="prEmail" name="email" autocomplete="email" inputmode="email" maxlength="254" required></label>' +
             '<label><span>Confirm email</span><input type="email" id="prEmail2" name="email-confirm" autocomplete="off" inputmode="email" maxlength="254" required></label>' +

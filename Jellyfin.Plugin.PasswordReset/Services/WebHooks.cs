@@ -29,12 +29,11 @@ public class WebHooksStartupFilter : IStartupFilter
 }
 
 /// <summary>
-/// Three small hooks into Jellyfin's own requests:
+/// Two small hooks into Jellyfin's own requests:
 /// <list type="bullet">
-/// <item>Sign-in: a temporary password is swapped in just before Jellyfin checks it.</item>
 /// <item>Password changes: the administrator's rules are checked first, and a pending reset is cleared after.</item>
-/// <item>The web client's index.html: gets a script tag for the reset page link and the "choose a new password" and
-/// "add your email" prompts.</item>
+/// <item>The web client's index.html: gets a script tag that sends "Forgot password" to the reset page and asks people
+/// with no email address for one.</item>
 /// </list>
 /// </summary>
 public class WebHooks
@@ -70,11 +69,7 @@ public class WebHooks
         var method = context.Request.Method;
         try
         {
-            if (HttpMethods.IsPost(method) && local.Equals("/Users/AuthenticateByName", StringComparison.OrdinalIgnoreCase))
-            {
-                await SignInAsync(context).ConfigureAwait(false);
-            }
-            else if (HttpMethods.IsPost(method) && IsPasswordChange(local, context, out var userId))
+            if (HttpMethods.IsPost(method) && IsPasswordChange(local, context, out var userId))
             {
                 await PasswordChangeAsync(context, c, userId, next).ConfigureAwait(false);
                 return;
@@ -97,12 +92,6 @@ public class WebHooks
         }
 
         await next().ConfigureAwait(false);
-    }
-
-    private async Task SignInAsync(HttpContext context)
-    {
-        var body = await ReadJsonAsync(context).ConfigureAwait(false);
-        await _reset.TryRedeemAsync(Field(body, "Username"), Field(body, "Pw"), context.RequestAborted).ConfigureAwait(false);
     }
 
     private static bool IsPasswordChange(string local, HttpContext context, out Guid? userId)

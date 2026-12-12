@@ -10,7 +10,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.PasswordReset.Services;
 
-/// <summary>Sends temporary passwords, swaps one in when it's used to sign in, and takes the new password afterwards.</summary>
+/// <summary>Emails password reset links and sets the new password when one is used.</summary>
 public class ResetService
 {
     /// <summary>Jellyfin's own username and password check. Accounts that use another (LDAP, SSO) can't be reset here.</summary>
@@ -60,8 +60,8 @@ public class ResetService
     }
 
     /// <summary>
-    /// A "Forgot password" request from the sign-in page. Finds the account by username or email and emails it a temporary
-    /// password. Says nothing about whether the account exists; problems are only logged.
+    /// A "Forgot password" request from the sign-in page. Finds the account by username or email and emails it a reset
+    /// link. Says nothing about whether the account exists; problems are only logged.
     /// </summary>
     public async Task RequestAsync(string identifier, string fallbackBase, CancellationToken ct)
     {
@@ -104,7 +104,7 @@ public class ResetService
             }
             catch (InvalidOperationException ex)
             {
-                _logger.LogWarning("No temporary password sent to {User}: {Reason}", user.Username, ex.Message);
+                _logger.LogWarning("No reset link sent to {User}: {Reason}", user.Username, ex.Message);
             }
         }
     }
@@ -125,7 +125,7 @@ public class ResetService
             return "the account is disabled";
         }
 
-        if (policy?.IsAdministrator == true && !c.AllowAdmins)
+        if (policy?.IsAdministrator == true && !c.AllowAdmins && !c.AdminResetToLog)
         {
             return "administrators can't reset by email (see the plugin's settings)";
         }
@@ -138,6 +138,10 @@ public class ResetService
         return null;
     }
 
+    /// <summary>True when this account's reset link goes to the server log instead of email (administrators, by default).</summary>
+    public bool UsesLog(PluginConfiguration c, User user) =>
+        !c.AllowAdmins && c.AdminResetToLog && _users.GetUserDto(user, null).Policy?.IsAdministrator == true;
+
     private async Task<string> SendAsync(PluginConfiguration c, User user, string fallbackBase, bool fromSignIn, CancellationToken ct)
     {
         var why = Ineligible(c, user);
@@ -146,16 +150,37 @@ public class ResetService
             throw new InvalidOperationException(char.ToUpperInvariant(why[0]) + why[1..] + ".");
         }
 
-        if (!Mailer.IsConfigured(c))
+        var toLog = UsesLog(c, user);
+        if (!toLog && !Mailer.IsConfigured(c))
         {
             throw new InvalidOperationException("Email isn't set up in the plugin's settings.");
         }
 
         var record = _store.Get(user.Id);
         var wait = Math.Max(0, c.ResendMinutes);
-        if (fromSignIn && record?.TempSentUtc is DateTime sent && DateTime.UtcNow - sent < TimeSpan.FromMinutes(wait))
+        if (fromSignIn && record?.TokenSentUtc is DateTime sent && DateTime.UtcNow - sent < TimeSpan.FromMinutes(wait))
         {
-            throw new InvalidOperationException($"a temporary password was sent less than {wait} minutes ago");
+            throw new InvalidOperationException($"a reset link was sent less than {wait} minutes ago");
+        }
+
+        if (toLog)
+        {
+            var logMinutes = LinkMinutes(c);
+            var logToken = ResetToken.Generate();
+            _store.Update(user.Id, r =>
+            {
+                r.TokenHash = ResetToken.Hash(logToken);
+                r.TokenSentUtc = DateTime.UtcNow;
+                r.TokenExpiresUtc = DateTime.UtcNow.AddMinutes(logMinutes);
+            });
+
+            // Warning level so it shows in `docker logs` and the Dashboard's log viewer with Jellyfin's default logging.
+            _logger.LogWarning(
+                "PASSWORD RESET for administrator {User}: open {Link} within {Minutes} minutes to choose a new password. The link works once. If you didn't ask for this, ignore it; the current password keeps working.",
+                user.Username,
+                PublicBase(c, fallbackBase) + "/PasswordReset/Reset#" + logToken,
+                logMinutes);
+            return "the server log";
         }
 
         var found = await _emails.FindAsync(c, user.Id, ct).ConfigureAwait(false);
@@ -166,22 +191,22 @@ public class ResetService
                 : "There's no email address for this account.");
         }
 
-        var minutes = Math.Clamp(c.TempPasswordMinutes, 5, 7 * 24 * 60);
-        var temp = TempPassword.Generate(c.TempPasswordLength);
-        var (hash, salt) = TempPassword.Hash(temp);
+        var minutes = LinkMinutes(c);
+        var token = ResetToken.Generate();
         var expires = DateTime.UtcNow.AddMinutes(minutes);
         _store.Update(user.Id, r =>
         {
-            r.TempHash = hash;
-            r.TempSalt = salt;
-            r.TempSentUtc = DateTime.UtcNow;
-            r.TempExpiresUtc = expires;
+            r.TokenHash = ResetToken.Hash(token);
+            r.TokenSentUtc = DateTime.UtcNow;
+            r.TokenExpiresUtc = expires;
         });
 
+        // The token goes after # so it isn't sent to the server when the page loads, and can't end up in logs or proxies.
+        var resetUrl = PublicBase(c, fallbackBase) + "/PasswordReset/Reset#" + token;
         var values = new Dictionary<string, string>
         {
             ["username"] = user.Username,
-            ["password"] = temp,
+            ["resetUrl"] = resetUrl,
             ["minutes"] = minutes.ToString(System.Globalization.CultureInfo.InvariantCulture),
             ["serverName"] = ServerName,
             ["loginUrl"] = PublicBase(c, fallbackBase) + "/web/#/login"
@@ -193,57 +218,73 @@ public class ResetService
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _store.Update(user.Id, r => r.TempHash = r.TempSalt = null);
-            _logger.LogError(ex, "Could not email a temporary password to {User}", user.Username);
+            _store.Update(user.Id, r => r.TokenHash = null);
+            _logger.LogError(ex, "Could not email a reset link to {User}", user.Username);
             throw new InvalidOperationException("The email couldn't be sent: " + ex.Message);
         }
 
-        _logger.LogInformation("Emailed a temporary password to {User} (address from {Source})", user.Username, found.Source);
+        _logger.LogInformation("Emailed a password reset link to {User} (address from {Source})", user.Username, found.Source);
         return Mask(found.Email);
     }
 
-    /// <summary>
-    /// Called for every sign-in. If the password is the account's unused, unexpired temporary password, it becomes the
-    /// account's Jellyfin password so the sign-in goes through, and the person is then asked for a new one.
-    /// </summary>
-    public async Task<bool> TryRedeemAsync(string? username, string? password, CancellationToken ct)
+    public static int LinkMinutes(PluginConfiguration c) => Math.Clamp(c.LinkMinutes, 5, 24 * 60);
+
+    /// <summary>The account a reset link belongs to, if the link is still good.</summary>
+    public User? FindByToken(string? token)
     {
-        if (string.IsNullOrWhiteSpace(username) || string.IsNullOrEmpty(password))
+        if (!ResetToken.LooksValid(token))
         {
-            return false;
+            return null;
         }
 
-        var user = _users.GetUserByName(username.Trim());
-        var record = user is null ? null : _store.Get(user.Id);
-        if (user is null || record?.TempHash is null || record.TempExpiresUtc is not DateTime expires)
+        var hash = ResetToken.Hash(token!);
+        var record = _store.All().FirstOrDefault(r => r.TokenHash is not null && ResetToken.SameHash(r.TokenHash, hash));
+        if (record?.TokenExpiresUtc is not DateTime expires || expires < DateTime.UtcNow)
         {
-            return false;
+            return null;
         }
 
-        if (expires < DateTime.UtcNow)
+        var user = _users.GetUserById(record.UserId);
+        return user is not null && Ineligible(Config, user) is null ? user : null;
+    }
+
+    /// <summary>
+    /// Sets the new password from the reset link's page. Returns the problems, or an empty list when it was saved.
+    /// The link stops working once it's used.
+    /// </summary>
+    public async Task<List<string>?> CompleteAsync(string? token, string? password, string? confirm)
+    {
+        var c = Config;
+        var user = FindByToken(token);
+        if (user is null)
         {
-            _store.Update(user.Id, r => r.TempExpiresUtc = null);
-            return false;
+            return null;
         }
 
-        if (!TempPassword.Verify(password, record.TempHash, record.TempSalt) || Ineligible(Config, user) is not null)
+        password ??= string.Empty;
+        var problems = PasswordRules.Check(c, user.Username, password);
+        if (password != (confirm ?? string.Empty))
         {
-            return false;
+            problems.Add("The two passwords don't match.");
+        }
+
+        if (problems.Count > 0)
+        {
+            return problems;
         }
 
         await _users.ChangePassword(user.Id, password).ConfigureAwait(false);
-        // The hash is kept (without an expiry) so the new password can't be the temporary one.
-        _store.Update(user.Id, r =>
+        PasswordChanged(user.Id);
+        if (c.SignOutOtherDevices)
         {
-            r.TempExpiresUtc = null;
-            r.TempUsedUtc = DateTime.UtcNow;
-            r.MustChangePassword = true;
-        });
-        _logger.LogInformation("{User} signed in with a temporary password", user.Username);
-        return true;
+            await _sessions.RevokeUserTokens(user.Id, string.Empty).ConfigureAwait(false);
+        }
+
+        _logger.LogInformation("{User} set a new password from a reset link", user.Username);
+        return problems;
     }
 
-    /// <summary>The new password after a temporary sign-in. Returns the problems, or an empty list when it was saved.</summary>
+    /// <summary>Version 0.1.0.x only: the new password after a temporary-password sign-in. Returns the problems, or an empty list when it was saved.</summary>
     public async Task<List<string>> ChooseNewPasswordAsync(Guid userId, string? password, string? confirm, string? currentToken)
     {
         var c = Config;
@@ -290,11 +331,13 @@ public class ResetService
             r.MustChangePassword = false;
             r.TempHash = r.TempSalt = null;
             r.TempExpiresUtc = null;
+            r.TokenHash = null;
+            r.TokenExpiresUtc = null;
             r.PasswordChangedUtc = DateTime.UtcNow;
         });
     }
 
-    /// <summary>Cancels a temporary password that hasn't been used and stops asking for a new password.</summary>
+    /// <summary>Cancels a reset link that hasn't been used (and a 0.1.0.x forced password change).</summary>
     public void Cancel(Guid userId)
     {
         if (_store.Get(userId) is null)
@@ -307,6 +350,8 @@ public class ResetService
             r.MustChangePassword = false;
             r.TempHash = r.TempSalt = null;
             r.TempExpiresUtc = null;
+            r.TokenHash = null;
+            r.TokenExpiresUtc = null;
         });
     }
 
