@@ -11,6 +11,23 @@ Replaces Jellyfin's "Forgot password" screen with a proper email reset.
 
 Requires **Jellyfin 12**. No other plugins are needed.
 
+## Screenshots
+
+Screenshots are from a stock Jellyfin 12.4 web client with no custom CSS.
+
+<p align="center">
+  <img src="docs/screenshots/forgot-password.png" width="640" alt="The Forgot your password page: enter your username or email to get a reset link">
+  <img src="docs/screenshots/choose-new-password.png" width="640" alt="The page the reset link opens: choose a new password with a live checklist of the password rules">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/admin-users.png" width="800" alt="Dashboard → Password Reset, Users tab: each user's email address, where it came from, and buttons to save it or send a reset link">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/admin-password-rules.png" width="800" alt="The Password rules tab: minimum length, capital and lowercase letters, numbers, symbols, no username, common passwords, and checking the rules everywhere">
+</p>
+
 ## Install
 
 1. In Jellyfin, open **Dashboard → Plugins → Repositories** (Catalog → ⚙ on some versions) and add:
