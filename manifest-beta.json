@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "1.0.0.131",
+        "changelog": "- Administrator reset links are no longer written to the server log, and the option is off by default. People can add an email address only while none is on file; an administrator changes it after that.\n- If administrators can't reset through this plugin, the reset page links to Jellyfin's own Forgot password so an admin is never locked out.\n- The reset page links to Jellyfin's own Forgot password until a test email has been sent successfully, so an admin can't be locked out by broken email settings.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/kylerobi/jellyfin-plugin-password-reset/releases/download/beta-1.0.0.131/password-reset_1.0.0.131.zip",
+        "checksum": "ac16a1fbb1bb8d2352875edbd686b6af",
+        "timestamp": "2026-12-14T19:05:37Z"
+      },
+      {
         "version": "1.0.0.130",
         "changelog": "- Administrator reset links are no longer written to the server log, and the option is off by default. People can add an email address only while none is on file; an administrator changes it after that.\n- If administrators can't reset through this plugin, the reset page links to Jellyfin's own Forgot password so an admin is never locked out.",
         "targetAbi": "12.0.0.0",
