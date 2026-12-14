@@ -60,7 +60,7 @@ The Forgot password page, the reset page and the add-your-email prompt can be re
 
 ## Custom CSS examples
 
-The plugin's look is set from its **Appearance** tab. For a ready-made example, [Jellyfin-CSS](https://github.com/kylerobi/Jellyfin-CSS) has the CSS I use on my own server, and [docs/password-reset.md](https://github.com/kylerobi/Jellyfin-CSS/blob/main/docs/password-reset.md) has a snippet for the plugin's Custom CSS box that gives its buttons the same raised, shaded look, plus the most useful `--pr-*` variables.
+The plugin's pages and prompt are styled from its **Appearance** tab. [Jellyfin-CSS](https://github.com/kylerobi/Jellyfin-CSS) has a full Jellyfin theme that this plugin's defaults match, and [docs/password-reset.md](https://github.com/kylerobi/Jellyfin-CSS/blob/main/docs/password-reset.md) has a snippet for the Appearance tab's Custom CSS box that gives the plugin's buttons the same raised, shaded look, plus a table of the most useful `--pr-*` variables.
 
 ## Building
 
