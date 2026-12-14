@@ -24,7 +24,7 @@
     }, true);
 
     function checkRoute() {
-        if (S.enabled && /^#!?\/?forgotpassword/i.test(location.hash)) location.replace(forgotUrl());
+        if (S.enabled && /^#!?\/?forgotpassword/i.test(location.hash) && !/[?&]native=1/.test(location.hash)) location.replace(forgotUrl());
     }
 
     // ---------- prompts after sign-in ----------

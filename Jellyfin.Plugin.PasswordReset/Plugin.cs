@@ -19,6 +19,21 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
     {
         Instance = this;
         MigrateEmailTemplate();
+        MigrateAdminResetLog();
+    }
+
+    /// <summary>Earlier versions wrote administrators' reset links to the server log by default. Turn that off once; it can be turned back on.</summary>
+    private void MigrateAdminResetLog()
+    {
+        var c = Configuration;
+        if (c.AdminResetLogMigrated)
+        {
+            return;
+        }
+
+        c.AdminResetToLog = false;
+        c.AdminResetLogMigrated = true;
+        SaveConfiguration();
     }
 
     public static Plugin? Instance { get; private set; }

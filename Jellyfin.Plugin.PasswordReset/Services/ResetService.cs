@@ -174,11 +174,22 @@ public class ResetService
                 r.TokenExpiresUtc = DateTime.UtcNow.AddMinutes(logMinutes);
             });
 
-            // Warning level so it shows in `docker logs` and the Dashboard's log viewer with Jellyfin's default logging.
+            // The link itself never goes in the log, because log readers (and anything allowed to read logs) could use it.
+            // It goes in an owner-only file instead; the log only says where.
+            try
+            {
+                WriteAdminLink(user.Username, PublicBase(c, fallbackBase) + "/PasswordReset/Reset#" + logToken, logMinutes);
+            }
+            catch (InvalidOperationException)
+            {
+                _store.Update(user.Id, r => r.TokenHash = null);
+                throw;
+            }
+
             _logger.LogWarning(
-                "PASSWORD RESET for administrator {User}: open {Link} within {Minutes} minutes to choose a new password. The link works once. If you didn't ask for this, ignore it; the current password keeps working.",
+                "PASSWORD RESET requested for administrator {User}. The link was written to {File} (readable only by the server's user) and works once for {Minutes} minutes. If you didn't ask for this, ignore it; the current password keeps working.",
                 user.Username,
-                PublicBase(c, fallbackBase) + "/PasswordReset/Reset#" + logToken,
+                _store.AdminLinkFile,
                 logMinutes);
             return "the server log";
         }
@@ -226,6 +237,37 @@ public class ResetService
         _logger.LogInformation("Emailed a password reset link to {User} (address from {Source})", user.Username, found.Source);
         return Mask(found.Email);
     }
+
+    private void WriteAdminLink(string username, string link, int minutes)
+    {
+        var path = _store.AdminLinkFile;
+        try
+        {
+            File.Delete(path);
+            using (File.Create(path))
+            {
+            }
+
+            if (!OperatingSystem.IsWindows())
+            {
+                File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            }
+
+            File.WriteAllText(
+                path,
+                $"Password reset link for administrator {username}, created {DateTime.UtcNow:u}.\nOpen it within {minutes} minutes. It works once; the current password keeps working until a new one is chosen.\n\n{link}\n");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new InvalidOperationException("The reset link couldn't be written to " + path + ": " + ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// True when this plugin gives administrators a way back in (an email reset they're allowed, with email set up and a test email that went through, or the
+    /// private file). When false, the reset page points people to Jellyfin's own Forgot password so an admin can't be stuck.
+    /// </summary>
+    public bool AdminsCanReset(PluginConfiguration c) => c.AdminResetToLog || (c.AllowAdmins && EmailHealth.IsWorking(_store, c));
 
     public static int LinkMinutes(PluginConfiguration c) => Math.Clamp(c.LinkMinutes, 5, 24 * 60);
 

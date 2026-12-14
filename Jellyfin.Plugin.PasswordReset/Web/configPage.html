@@ -97,13 +97,13 @@
                     <input is="emby-checkbox" type="checkbox" data-key="AllowAdmins" />
                     <span>Let administrators reset their password by email too</span>
                 </label>
-                <div class="pr-more">Off by default, so a stolen inbox can't take over an administrator account. Accounts that sign in through LDAP or SSO can never be reset here.</div>
+                <div class="pr-more">Off by default, so a stolen inbox can't take over an administrator account. Accounts that sign in through LDAP or SSO can never be reset here. If administrators can't recover through this plugin (the file option is off, and email reset for admins is off or hasn't had a successful test email since its settings last changed), the reset page links to Jellyfin's own Forgot password.</div>
                 <label class="checkboxContainer">
                     <input is="emby-checkbox" type="checkbox" data-key="AdminResetToLog" />
-                    <span>Otherwise, write administrators' reset link to the server log</span>
+                    <span>Otherwise, write administrators' reset link to a private file on the server</span>
                 </label>
-                <div class="fieldDescription">Find it with <code>docker logs</code> or in Dashboard → Logs.</div>
-                <div class="pr-more">When an administrator uses "Forgot password" (or you press Send reset link for one on the Users tab), no email is sent. Instead the reset link is written to Jellyfin's log as a warning starting "PASSWORD RESET", so only someone who can see the server's logs can use it. Find it with <code>docker logs jellyfin 2>&amp;1 | grep "PASSWORD RESET"</code>, or in Dashboard → Logs. It works once and expires like an emailed link, and the current password keeps working until a new one is chosen. Administrators aren't asked to add an email address while this is on.</div>
+                <div class="fieldDescription">Off by default. Read the file on the server: <code>PasswordReset/admin-reset-link.txt</code> in Jellyfin's plugin configurations folder.</div>
+                <div class="pr-more">Anyone can ask for a reset link, so leave this off unless you need it and trust whoever can read the server's files. When on, an administrator using "Forgot password" (or Send reset link on the Users tab) gets no email. The link is written to <code>PasswordReset/admin-reset-link.txt</code> in Jellyfin's plugin configurations folder (readable only by the account Jellyfin runs as); the log only says that one was written, never the link. It works once and expires like an emailed link, and the current password keeps working until a new one is chosen. Administrators aren't asked to add an email address while this is on.</div>
 
                 <h2 class="sectionTitle">Email addresses</h2>
                 <label class="checkboxContainer">
@@ -301,7 +301,7 @@
                 var status = '';
                 if (u.linkPending) status += '<span class="pr-pill wait" title="Expires ' + esc(new Date(u.linkExpiresUtc).toLocaleString()) + '">Reset link sent</span>';
                 if (u.mustChangePassword) status += '<span class="pr-pill must">Must choose a new password</span>';
-                if (u.viaLog) status += '<span class="fieldDescription" style="display:block">Reset link goes to the server log</span>';
+                if (u.viaLog) status += '<span class="fieldDescription" style="display:block">Reset link goes to a file on the server</span>';
                 else if (!u.email && !u.cantReset) status += '<span class="pr-pill none">No email</span>';
                 if (u.cantReset) status += '<span class="fieldDescription" style="display:block">Can\'t reset: ' + esc(u.cantReset) + '</span>';
                 var src = u.email && u.source !== 'Plugin' ? '<span class="pr-src">' + esc(SOURCES[u.source] || '') + ': ' + esc(u.email) + '</span>' : '';
