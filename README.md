@@ -6,7 +6,7 @@ Replaces Jellyfin's "Forgot password" screen with a proper email reset.
 - **Choose a new password:** the link opens a page where people choose a new password. A live checklist shows your rules as they type.
 - **Your password rules:** minimum length, capital and lowercase letters, numbers, symbols, no username in the password, and a block on very common passwords. Optionally checked on every password change in Jellyfin too (profile page and Dashboard → Users).
 - **Email addresses:** Jellyfin has no email field, so the plugin looks in order at the address saved in the plugin, the one given when the person requested their account with the [Account Requests](https://github.com/kylerobi/jellyfin-plugin-account-requests) plugin, then their **Seerr / Jellyseerr** account.
-- **Asks for missing emails:** anyone with no address is asked to add one after they sign in.
+- **Asks for missing emails:** anyone with no address is asked to add one after they sign in. An address can be added this way only while none is on file; after that, only an administrator can change it.
 - **Dashboard page:** every user's email and where it came from, set or change addresses, send a reset link, cancel a reset. Mail server and Seerr settings can be copied from Account Requests in one click.
 
 Requires **Jellyfin 12**. No other plugins are needed.
@@ -43,6 +43,7 @@ Screenshots are from a stock Jellyfin 12.4 web client with no custom CSS.
 - The link's token comes after `#`, so it never reaches the server's logs or a reverse proxy. Only a SHA-256 hash of it is kept, in `plugins/configurations/PasswordReset/users.json`, together with any email addresses saved in the plugin.
 - The page to ask for a reset is at `/PasswordReset/Forgot`, so you can share it directly.
 - Administrators can't reset by email unless you allow it. Optionally (off by default, since anyone can ask for a reset link), an administrator's reset link is written to a private file, `PasswordReset/admin-reset-link.txt` in Jellyfin's plugin configurations folder, readable only by the account Jellyfin runs as. The log says that a link was written, never the link. Disabled accounts and accounts that sign in through LDAP or SSO are never reset.
+- **Administrators are never locked out.** Unless administrators can recover through this plugin (the private link file, or email reset allowed for them with a successful test email sent from the **Email** tab), the reset page links to Jellyfin's own "Forgot password" instead. Send a test email after changing the mail settings.
 - Requests are limited per IP address and per account. All devices are signed out once the new password is chosen (can be switched off).
 - The reset itself happens in a browser, so it works whatever app people normally use. The "Forgot password" redirect and the "add your email" prompt are added to Jellyfin's web client (and the apps built on it, such as Jellyfin for Android and the desktop apps); apps with their own sign-in screen (Infuse, Swiftfin, TV apps) don't show them, so share the `/PasswordReset/Forgot` link with those users.
 
