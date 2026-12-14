@@ -97,7 +97,7 @@
                     <input is="emby-checkbox" type="checkbox" data-key="AllowAdmins" />
                     <span>Let administrators reset their password by email too</span>
                 </label>
-                <div class="pr-more">Off by default, so a stolen inbox can't take over an administrator account. Accounts that sign in through LDAP or SSO can never be reset here.</div>
+                <div class="pr-more">Off by default, so a stolen inbox can't take over an administrator account. Accounts that sign in through LDAP or SSO can never be reset here. If administrators can't recover through this plugin (the file option is off, and email reset for admins is off or hasn't had a successful test email since its settings last changed), the reset page links to Jellyfin's own Forgot password.</div>
                 <label class="checkboxContainer">
                     <input is="emby-checkbox" type="checkbox" data-key="AdminResetToLog" />
                     <span>Otherwise, write administrators' reset link to a private file on the server</span>

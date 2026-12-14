@@ -56,8 +56,12 @@ public class UserStore
         _path = Path.Combine(dir, "users.json");
         ConfigurationsPath = paths.PluginConfigurationsPath;
         AdminLinkFile = Path.Combine(dir, "admin-reset-link.txt");
+        EmailTestFile = Path.Combine(dir, "email-tested.txt");
         _items = Load().ToDictionary(x => x.UserId);
     }
+
+    /// <summary>Holds a fingerprint of the mail settings a test email last succeeded with.</summary>
+    public string EmailTestFile { get; }
 
     /// <summary>Where an administrator's reset link is written when that setting is on (owner-only file).</summary>
     public string AdminLinkFile { get; }

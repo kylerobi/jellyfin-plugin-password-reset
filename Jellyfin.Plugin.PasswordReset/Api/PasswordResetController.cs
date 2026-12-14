@@ -63,7 +63,7 @@ public class PasswordResetController : ControllerBase
     public IActionResult Forgot()
     {
         var c = Config;
-        return Page("forgot.html", new { enabled = c.Enabled, serverName = _reset.ServerName, minutes = ResetService.LinkMinutes(c), adminsRecoverable = ResetService.AdminsCanReset(c) });
+        return Page("forgot.html", new { enabled = c.Enabled, serverName = _reset.ServerName, minutes = ResetService.LinkMinutes(c), adminsRecoverable = _reset.AdminsCanReset(c) });
     }
 
     /// <summary>The page the emailed link opens. The token is after the # in the link, so the page's script sends it.</summary>
@@ -367,6 +367,7 @@ public class PasswordResetController : ControllerBase
         try
         {
             await _mailer.SendAsync(Config, body.To.Trim(), "Test email from Jellyfin Password Reset", "<p>Email from the Password Reset plugin works.</p>", ct).ConfigureAwait(false);
+            EmailHealth.MarkWorking(_store, Config);
             return Ok(new { message = "Sent. Check that inbox (and its spam folder)." });
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -400,6 +401,7 @@ public class PasswordResetController : ControllerBase
         try
         {
             await _mailer.SendAsync(c, body.To.Trim(), "[Test] " + Mailer.Fill(c.ResetSubject, values, false), Mailer.Fill(c.ResetBody, values, true), ct).ConfigureAwait(false);
+            EmailHealth.MarkWorking(_store, c);
             return Ok(new { message = "Sent a sample reset email. Its link opens the reset page, which will say the link doesn't work, since it's only a sample." });
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
