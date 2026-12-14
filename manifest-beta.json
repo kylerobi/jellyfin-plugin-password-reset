@@ -9,7 +9,7 @@
     "versions": [
       {
         "version": "0.1.0.121",
-        "changelog": "Beta. See https://github.com/kylerobi/jellyfin-plugin-password-reset/releases/tag/beta-0.1.0.121",
+        "changelog": "- Text boxes get 8px rounded corners by default (CSS variable --pr-field-round)",
         "targetAbi": "12.0.0.0",
         "sourceUrl": "https://github.com/kylerobi/jellyfin-plugin-password-reset/releases/download/beta-0.1.0.121/password-reset_0.1.0.121.zip",
         "checksum": "b35e97741c0ff701f4b8f6081deb84b0",
@@ -17,7 +17,7 @@
       },
       {
         "version": "0.1.0.118",
-        "changelog": "Beta. See https://github.com/kylerobi/jellyfin-plugin-password-reset/releases/tag/beta-0.1.0.118",
+        "changelog": "- New Appearance tab: custom CSS and CSS variables for the reset pages and prompts",
         "targetAbi": "12.0.0.0",
         "sourceUrl": "https://github.com/kylerobi/jellyfin-plugin-password-reset/releases/download/beta-0.1.0.118/password-reset_0.1.0.118.zip",
         "checksum": "2f85a2885ad663157ae46446b9c08d0c",
@@ -25,7 +25,7 @@
       },
       {
         "version": "0.1.0.115",
-        "changelog": "Beta. See https://github.com/kylerobi/jellyfin-plugin-password-reset/releases/tag/beta-0.1.0.115",
+        "changelog": "- Reset pages and prompts restyled with pill buttons, a rounded box and sign-in style fields",
         "targetAbi": "12.0.0.0",
         "sourceUrl": "https://github.com/kylerobi/jellyfin-plugin-password-reset/releases/download/beta-0.1.0.115/password-reset_0.1.0.115.zip",
         "checksum": "695c5aed8c91f22499c6eaa47df515c6",
@@ -33,7 +33,7 @@
       },
       {
         "version": "0.1.0.112",
-        "changelog": "Beta. See https://github.com/kylerobi/jellyfin-plugin-password-reset/releases/tag/beta-0.1.0.112",
+        "changelog": "- When administrators can't reset by email, their single-use reset link is written to the server log (Dashboard → Logs). A setting on the Reset tab turns this off.",
         "targetAbi": "12.0.0.0",
         "sourceUrl": "https://github.com/kylerobi/jellyfin-plugin-password-reset/releases/download/beta-0.1.0.112/password-reset_0.1.0.112.zip",
         "checksum": "4ef4752e29d8c80508a1954bc12e7f61",
@@ -41,7 +41,7 @@
       },
       {
         "version": "0.1.0.106",
-        "changelog": "Beta. See https://github.com/kylerobi/jellyfin-plugin-password-reset/releases/tag/beta-0.1.0.106",
+        "changelog": "- Emails a single-use reset link instead of a temporary password\n- Email tab: send a sample reset email",
         "targetAbi": "12.0.0.0",
         "sourceUrl": "https://github.com/kylerobi/jellyfin-plugin-password-reset/releases/download/beta-0.1.0.106/password-reset_0.1.0.106.zip",
         "checksum": "751c5cc9ef2bf43dcfde630528271fba",
