@@ -55,8 +55,12 @@ public class UserStore
         Directory.CreateDirectory(dir);
         _path = Path.Combine(dir, "users.json");
         ConfigurationsPath = paths.PluginConfigurationsPath;
+        AdminLinkFile = Path.Combine(dir, "admin-reset-link.txt");
         _items = Load().ToDictionary(x => x.UserId);
     }
+
+    /// <summary>Where an administrator's reset link is written when that setting is on (owner-only file).</summary>
+    public string AdminLinkFile { get; }
 
     /// <summary>Jellyfin's plugin configurations folder, where other plugins keep their data too.</summary>
     public string ConfigurationsPath { get; }

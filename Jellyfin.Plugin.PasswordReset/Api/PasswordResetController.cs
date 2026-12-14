@@ -125,6 +125,7 @@ public class PasswordResetController : ControllerBase
         {
             // The administrator's Appearance setting, loaded after the plugin's own styles.
             Response.Headers.CacheControl = "no-cache";
+            Response.Headers["X-Content-Type-Options"] = "nosniff";
             return Content(Config.CustomCss ?? string.Empty, "text/css; charset=utf-8");
         }
 
@@ -212,11 +213,24 @@ public class PasswordResetController : ControllerBase
 
     [HttpPost("Me/Email")]
     [Authorize]
-    public IActionResult SetMyEmail([FromBody] EmailBody body)
+    public async Task<IActionResult> SetMyEmail([FromBody] EmailBody body, CancellationToken ct)
     {
-        if (CurrentUserId is not Guid id)
+        if (CurrentUserId is not Guid id || _users.GetUserById(id) is not { } me)
         {
             return Unauthorized();
+        }
+
+        // Reset links go to this address, so a signed-in session (for example a stolen one) must not be able to point them
+        // somewhere else. People can add an address only while none is known; after that an administrator changes it.
+        if (_reset.Ineligible(Config, me) is not null || _reset.UsesLog(Config, me))
+        {
+            return StatusCode(403, new { error = "This account can't use email reset." });
+        }
+
+        var existing = await _emails.FindAsync(Config, id, ct).ConfigureAwait(false);
+        if (existing.Email is not null || existing.Source == EmailSource.Seerr)
+        {
+            return StatusCode(403, new { error = "An email address is already on file for this account. Ask an administrator to change it." });
         }
 
         var email = (body.Email ?? string.Empty).Trim();
@@ -304,7 +318,7 @@ public class PasswordResetController : ControllerBase
         try
         {
             var to = await _reset.AdminSendAsync(id, FallbackBase, ct).ConfigureAwait(false);
-            return Ok(new { message = to == "the server log" ? "Wrote a reset link to the server log (docker logs, or Dashboard → Logs)." : $"Sent a reset link to {to}." });
+            return Ok(new { message = to == "the server log" ? "Wrote a reset link to a private file in the plugin's data folder on the server (PasswordReset/admin-reset-link.txt). The log says where." : $"Sent a reset link to {to}." });
         }
         catch (KeyNotFoundException ex)
         {

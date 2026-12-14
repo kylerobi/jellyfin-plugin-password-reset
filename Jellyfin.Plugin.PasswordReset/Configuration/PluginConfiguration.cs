@@ -13,10 +13,14 @@ public class PluginConfiguration : BasePluginConfiguration
     public bool AllowAdmins { get; set; }
 
     /// <summary>
-    /// When administrators can't reset by email, write their reset link to the server log (docker logs) instead, so someone
-    /// with access to the server can still get back in.
+    /// When administrators can't reset by email, write their reset link to a private file in the plugin's data folder instead
+    /// (the log only says that one was written), so someone with access to the server can still get back in. Off by default:
+    /// anyone can ask for a reset link, so this is only for servers where that file is better protected than the admin password.
     /// </summary>
-    public bool AdminResetToLog { get; set; } = true;
+    public bool AdminResetToLog { get; set; }
+
+    /// <summary>Set once version 1.0.1 has switched AdminResetToLog off on an existing install.</summary>
+    public bool AdminResetLogMigrated { get; set; }
 
     /// <summary>Minutes a reset link works for.</summary>
     public int LinkMinutes { get; set; } = 30;
