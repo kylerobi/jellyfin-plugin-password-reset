@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "1.0.0.129",
+        "changelog": "- Administrator reset links are no longer written to the server log, and the option is off by default. People can add an email address only while none is on file; an administrator changes it after that.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/kylerobi/jellyfin-plugin-password-reset/releases/download/beta-1.0.0.129/password-reset_1.0.0.129.zip",
+        "checksum": "8b4bb7b67646bdb2208a4701419a3dbf",
+        "timestamp": "2026-12-14T18:45:45Z"
+      },
+      {
         "version": "0.1.0.121",
         "changelog": "- Text boxes get 8px rounded corners by default (CSS variable --pr-field-round)",
         "targetAbi": "12.0.0.0",
@@ -33,7 +41,7 @@
       },
       {
         "version": "0.1.0.112",
-        "changelog": "- When administrators can't reset by email, their single-use reset link is written to the server log (Dashboard → Logs). A setting on the Reset tab turns this off.",
+        "changelog": "- When administrators can't reset by email, their single-use reset link is written to the server log (Dashboard \u2192 Logs). A setting on the Reset tab turns this off.",
         "targetAbi": "12.0.0.0",
         "sourceUrl": "https://github.com/kylerobi/jellyfin-plugin-password-reset/releases/download/beta-0.1.0.112/password-reset_0.1.0.112.zip",
         "checksum": "4ef4752e29d8c80508a1954bc12e7f61",
