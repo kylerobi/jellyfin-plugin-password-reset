@@ -263,6 +263,12 @@ public class ResetService
         }
     }
 
+    /// <summary>
+    /// True when this plugin gives administrators a way back in (an email reset they're allowed, with email set up, or the
+    /// private file). When false, the reset page points people to Jellyfin's own Forgot password so an admin can't be stuck.
+    /// </summary>
+    public static bool AdminsCanReset(PluginConfiguration c) => c.AdminResetToLog || (c.AllowAdmins && Mailer.IsConfigured(c));
+
     public static int LinkMinutes(PluginConfiguration c) => Math.Clamp(c.LinkMinutes, 5, 24 * 60);
 
     /// <summary>The account a reset link belongs to, if the link is still good.</summary>

@@ -11,6 +11,9 @@
         $('Off').classList.remove('pr-hidden');
     }
 
+    // Nothing here can reset an administrator's password, so offer Jellyfin's own Forgot password to anyone who needs it.
+    if (S.adminsRecoverable === false) $('Native').classList.remove('pr-hidden');
+
     // Prefill from ?u= so the sign-in page can pass along what was typed.
     var u = new URLSearchParams(location.search).get('u');
     if (u) $('Identifier').value = u;

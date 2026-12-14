@@ -63,7 +63,7 @@ public class PasswordResetController : ControllerBase
     public IActionResult Forgot()
     {
         var c = Config;
-        return Page("forgot.html", new { enabled = c.Enabled, serverName = _reset.ServerName, minutes = ResetService.LinkMinutes(c) });
+        return Page("forgot.html", new { enabled = c.Enabled, serverName = _reset.ServerName, minutes = ResetService.LinkMinutes(c), adminsRecoverable = ResetService.AdminsCanReset(c) });
     }
 
     /// <summary>The page the emailed link opens. The token is after the # in the link, so the page's script sends it.</summary>
