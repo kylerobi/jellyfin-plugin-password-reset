@@ -695,6 +695,50 @@ public class PasswordResetController : ControllerBase
         }
     }
 
+    /// <summary>One of the plugin's emails with sample details, using the settings on the page (saved or not).</summary>
+    [HttpPost("Email/Preview")]
+    [Authorize(Policy = "RequiresElevation")]
+    public async Task<IActionResult> PreviewEmail([FromBody] PreviewBody body, CancellationToken ct)
+    {
+        var c = new PluginConfiguration
+        {
+            EmailStyled = body.EmailStyled,
+            EmailUseAccountRequestsLook = body.EmailUseAccountRequestsLook,
+            EmailAccentColor = body.EmailAccentColor ?? string.Empty,
+            EmailHeaderColor = body.EmailHeaderColor ?? string.Empty,
+            EmailLogoUrl = body.EmailLogoUrl ?? string.Empty,
+            ResetSubject = body.ResetSubject ?? string.Empty,
+            ResetBody = body.ResetBody ?? string.Empty,
+            LinkMinutes = body.LinkMinutes,
+            PublicUrl = body.PublicUrl ?? string.Empty
+        };
+        var publicBase = ResetService.PublicBase(c, FallbackBase);
+        var values = new Dictionary<string, string>
+        {
+            ["username"] = "alex",
+            ["newEmail"] = "alex@example.com",
+            ["minutes"] = ResetService.LinkMinutes(c).ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["days"] = ResetService.CancelDays.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["serverName"] = _reset.ServerName,
+            ["accentColor"] = _mailer.Accent(c),
+            ["loginUrl"] = publicBase + "/web/#/login",
+            ["resetUrl"] = publicBase + "/PasswordReset/Reset#sample",
+            ["confirmUrl"] = publicBase + "/PasswordReset/ConfirmEmail#sample",
+            ["cancelUrl"] = publicBase + "/PasswordReset/CancelEmail#sample"
+        };
+        var (subject, message) = body.Kind switch
+        {
+            "confirm" => (PluginConfiguration.ConfirmEmailSubject, PluginConfiguration.ConfirmEmailBody),
+            "notice" => (PluginConfiguration.ChangeNoticeSubject, PluginConfiguration.ChangeNoticeBody),
+            _ => (c.ResetSubject, c.ResetBody)
+        };
+        return Ok(new
+        {
+            subject = Mailer.Fill(subject, values, false),
+            html = await _mailer.PreviewAsync(c, Mailer.Fill(message, values, true), _reset.ServerName, ct).ConfigureAwait(false)
+        });
+    }
+
     [HttpGet("Email/Default")]
     [Authorize(Policy = "RequiresElevation")]
     public IActionResult DefaultEmail() => Ok(new { subject = PluginConfiguration.DefaultSubject, body = PluginConfiguration.DefaultBody });
@@ -834,6 +878,30 @@ public class EmailBody
     public string? Email { get; set; }
 
     public string? Confirm { get; set; }
+}
+
+public class PreviewBody
+{
+    /// <summary>Which email: reset, confirm or notice.</summary>
+    public string? Kind { get; set; }
+
+    public bool EmailStyled { get; set; }
+
+    public bool EmailUseAccountRequestsLook { get; set; }
+
+    public string? EmailAccentColor { get; set; }
+
+    public string? EmailHeaderColor { get; set; }
+
+    public string? EmailLogoUrl { get; set; }
+
+    public string? ResetSubject { get; set; }
+
+    public string? ResetBody { get; set; }
+
+    public int LinkMinutes { get; set; }
+
+    public string? PublicUrl { get; set; }
 }
 
 public class TestEmailBody

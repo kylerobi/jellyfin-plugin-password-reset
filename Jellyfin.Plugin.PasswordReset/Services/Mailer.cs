@@ -11,6 +11,7 @@ namespace Jellyfin.Plugin.PasswordReset.Services;
 public class Mailer
 {
     private const int MaxLogoBytes = 1_000_000;
+    private const string LogoId = "serverlogo";
 
     private readonly ILogger<Mailer> _logger;
     private readonly IHttpClientFactory _httpFactory;
@@ -62,32 +63,11 @@ public class Mailer
         };
         message.To.Add(new MailAddress(to));
 
-        LinkedResource? logo = null;
-        string html;
-        if (htmlBody.Contains("<html", StringComparison.OrdinalIgnoreCase))
-        {
-            // The administrator wrote a complete email of their own.
-            html = htmlBody;
-        }
-        else if (c.EmailStyled)
-        {
-            var look = EmailLook.Load(c, _configurationsPath);
-            if ((look.Logo ?? await FetchLogoAsync(look.LogoUrl, ct).ConfigureAwait(false)) is { } f)
-            {
-                logo = new LinkedResource(new MemoryStream(f.Bytes), new ContentType(f.Type)) { ContentId = "serverlogo", TransferEncoding = TransferEncoding.Base64 };
-            }
-
-            html = look.Wrap(htmlBody, serverName, logo is null ? string.Empty : "cid:serverlogo");
-        }
-        else
-        {
-            html = "<!DOCTYPE html><html><body style=\"font-family:sans-serif;line-height:1.5\">" + htmlBody + "</body></html>";
-        }
-
+        var (html, image) = await RenderAsync(c, htmlBody, serverName, ct).ConfigureAwait(false);
         var view = AlternateView.CreateAlternateViewFromString(html, null, MediaTypeNames.Text.Html);
-        if (logo is not null)
+        if (image is { } f)
         {
-            view.LinkedResources.Add(logo);
+            view.LinkedResources.Add(new LinkedResource(new MemoryStream(f.Bytes), new ContentType(f.Type)) { ContentId = LogoId, TransferEncoding = TransferEncoding.Base64 });
         }
 
         message.AlternateViews.Add(view);
@@ -105,6 +85,31 @@ public class Mailer
 
         await client.SendMailAsync(message, ct).ConfigureAwait(false);
         _logger.LogInformation("Sent \"{Subject}\" email", message.Subject);
+    }
+
+    /// <summary>The email as a web page, with the logo built in, for the preview on the settings page.</summary>
+    public async Task<string> PreviewAsync(PluginConfiguration c, string htmlBody, string serverName, CancellationToken ct)
+    {
+        var (html, logo) = await RenderAsync(c, htmlBody, serverName, ct).ConfigureAwait(false);
+        return logo is { } f ? html.Replace("cid:" + LogoId, $"data:{f.Type};base64,{Convert.ToBase64String(f.Bytes)}", StringComparison.Ordinal) : html;
+    }
+
+    private async Task<(string Html, (byte[] Bytes, string Type)? Logo)> RenderAsync(PluginConfiguration c, string htmlBody, string serverName, CancellationToken ct)
+    {
+        if (htmlBody.Contains("<html", StringComparison.OrdinalIgnoreCase))
+        {
+            // The administrator wrote a complete email of their own.
+            return (htmlBody, null);
+        }
+
+        if (!c.EmailStyled)
+        {
+            return ("<!DOCTYPE html><html><body style=\"font-family:sans-serif;line-height:1.5\">" + htmlBody + "</body></html>", null);
+        }
+
+        var look = EmailLook.Load(c, _configurationsPath);
+        var logo = look.Logo ?? await FetchLogoAsync(look.LogoUrl, ct).ConfigureAwait(false);
+        return (look.Wrap(htmlBody, serverName, logo is null ? string.Empty : "cid:" + LogoId), logo);
     }
 
     /// <summary>Fetches the logo so it can travel inside the email. Null if there's none, or it isn't a PNG, JPEG or GIF.</summary>

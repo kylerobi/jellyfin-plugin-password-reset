@@ -399,7 +399,7 @@ public class ResetService
     }
 
     /// <summary>Days the cancel link sent to the previous address works.</summary>
-    private const int CancelDays = 7;
+    public const int CancelDays = 7;
 
     public const string UsedMessage = "That address is already used by another account. Enter a different one.";
 
@@ -518,10 +518,10 @@ public class ResetService
             // The notice goes first: if it can't be sent, the change doesn't go ahead without the old address knowing.
             if (cancelToken is not null)
             {
-                await _mailer.SendAsync(c, oldEmail!, $"Your {ServerName} email address is being changed", Mailer.Fill(PluginConfiguration.ChangeNoticeBody, values, true), ServerName, ct).ConfigureAwait(false);
+                await _mailer.SendAsync(c, oldEmail!, Mailer.Fill(PluginConfiguration.ChangeNoticeSubject, values, false), Mailer.Fill(PluginConfiguration.ChangeNoticeBody, values, true), ServerName, ct).ConfigureAwait(false);
             }
 
-            await _mailer.SendAsync(c, newEmail, $"Confirm your {ServerName} email address", Mailer.Fill(PluginConfiguration.ConfirmEmailBody, values, true), ServerName, ct).ConfigureAwait(false);
+            await _mailer.SendAsync(c, newEmail, Mailer.Fill(PluginConfiguration.ConfirmEmailSubject, values, false), Mailer.Fill(PluginConfiguration.ConfirmEmailBody, values, true), ServerName, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

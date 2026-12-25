@@ -117,6 +117,10 @@ public class PluginConfiguration : BasePluginConfiguration
 
     public const string DefaultSubject = "Reset your {serverName} password";
 
+    public const string ConfirmEmailSubject = "Confirm your {serverName} email address";
+
+    public const string ChangeNoticeSubject = "Your {serverName} email address is being changed";
+
     // The default before the emails had a layout. It upgrades to the new default when the settings load, so people who
     // never edited the message get the new one; edited messages are left alone.
     private const string OldBody =
