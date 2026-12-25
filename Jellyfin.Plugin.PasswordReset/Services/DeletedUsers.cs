@@ -45,10 +45,18 @@ public class DeletedUserCleanup : IHostedService
         var ids = _users.GetUsers().Select(u => u.Id).ToHashSet();
         if (ids.Count > 0)
         {
-            var count = _store.RemoveWhere(id => !ids.Contains(id));
-            if (count > 0)
+            try
             {
-                _logger.LogInformation("Removed {Count} saved email address(es) of people whose account was deleted", count);
+                var count = _store.RemoveWhere(id => !ids.Contains(id));
+                if (count > 0)
+                {
+                    _logger.LogInformation("Removed {Count} saved email address(es) of people whose account was deleted", count);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Tidying up must not keep Jellyfin from starting. It is tried again next time.
+                _logger.LogWarning("Couldn't remove details of deleted people: {Message}", ex.Message);
             }
         }
 

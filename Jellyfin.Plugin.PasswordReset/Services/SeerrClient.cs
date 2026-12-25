@@ -143,7 +143,7 @@ public class SeerrClient
             throw new InvalidOperationException("The Seerr address must start with http:// or https://.");
         }
 
-        var client = _httpFactory.CreateClient();
+        var client = _httpFactory.CreateClient(SameHostRedirects.ClientName);
         client.BaseAddress = baseUri;
         client.Timeout = TimeSpan.FromSeconds(20);
         client.DefaultRequestHeaders.Add("X-Api-Key", config.SeerrApiKey.Trim());

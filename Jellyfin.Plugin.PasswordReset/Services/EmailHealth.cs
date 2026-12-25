@@ -35,7 +35,7 @@ public static class EmailHealth
     {
         try
         {
-            File.WriteAllText(store.EmailTestFile, Fingerprint(store, c));
+            PrivateFile.Write(store.EmailTestFile, Fingerprint(store, c));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
