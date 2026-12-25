@@ -66,6 +66,7 @@
         call('GET', 'Me').then(function (me) {
             checkedToken = t;
             if (me.mustChangePassword) showPassword(me);
+            else if (me.emailChoices && me.emailChoices.length > 1) showChoose(me);
             else if (me.needsEmail) showEmail(me);
         }).catch(function () { /* try again on the next check */ }).then(function () { busy = false; });
     }
@@ -106,6 +107,7 @@
             '#prOverlay button:hover{background:var(--pr-accent-hover)}' +
             '#prOverlay button:focus-visible{outline:2px solid #fff;outline-offset:2px}' +
             '#prOverlay button:disabled{opacity:.6;cursor:default}' +
+            '#prOverlay .pr-opt{display:flex;align-items:center;gap:.8em;height:auto;padding:.9em 1.2em;cursor:pointer}#prOverlay .pr-opt input{width:auto;height:auto;flex:none}#prOverlay .pr-opt span{position:static;font-size:1em;color:var(--pr-text);pointer-events:auto}#prOverlay .pr-opt em{color:var(--pr-muted);font-style:normal;font-size:.85em}#prOverlay .pr-opt:focus-within{background:var(--pr-field)}' +
             '#prOverlay .pr-foot{text-align:center;margin-top:1.2em;font-size:.9em}' +
             '#prOverlay .pr-foot a{color:var(--pr-text);cursor:pointer;text-decoration:none;padding:.4em 1em;border-radius:var(--pr-round)}' +
             '#prOverlay .pr-foot a:hover{background:var(--pr-shine)}' +
@@ -217,14 +219,17 @@
     function showEmail(me, note) {
         var el = open(
             '<h2>Add your email address</h2>' +
-            '<p class="pr-sub">' + (note ? esc(note) + ' ' : '') + esc(me.serverName || 'Jellyfin') + ' uses it to send you a reset link if you ever forget your password. It isn’t shared or used for anything else.</p>' +
+            '<p class="pr-sub">' + (note ? esc(note) + ' ' : '') + esc(me.serverName || 'Jellyfin') + ' uses it to send you a reset link if you ever forget your password. It isn’t shared or used for anything else. We’ll email a link to confirm it’s yours.</p>' +
+            (me.pendingTo ? '<p class="pr-sub">A confirmation link was already sent to ' + esc(me.pendingTo) + '. Open it to finish, or enter a different address below.</p>' : '') +
             '<form id="prEmailForm" autocomplete="on" novalidate>' +
             '<label><span>Email</span><input type="email" id="prEmail" name="email" autocomplete="email" inputmode="email" maxlength="254" required></label>' +
             '<label><span>Confirm email</span><input type="email" id="prEmail2" name="email-confirm" autocomplete="off" inputmode="email" maxlength="254" required></label>' +
             '<div class="pr-error" id="prErr" role="alert"></div>' +
-            '<button type="submit" id="prSave">Save email</button>' +
-            '</form>' + signOutLink());
+            '<button type="submit" id="prSave">Send confirmation email</button>' +
+            '</form>' + (me.pendingTo ? '<p class="pr-foot"><a id="prLater">Continue, I’ll confirm later</a></p>' : '') + signOutLink());
         wireSignOut(el);
+        var later = el.querySelector('#prLater');
+        if (later) later.addEventListener('click', closeOverlay);
         var a = el.querySelector('#prEmail'), b = el.querySelector('#prEmail2'), err = el.querySelector('#prErr');
         el.querySelector('#prEmailForm').addEventListener('submit', function (e) {
             e.preventDefault();
@@ -234,8 +239,36 @@
             if (v.toLowerCase() !== b.value.trim().toLowerCase()) { err.textContent = 'The two email addresses don’t match.'; b.focus(); return; }
             var btn = el.querySelector('#prSave');
             btn.disabled = true;
-            call('POST', 'Me/Email', { Email: v, Confirm: b.value.trim() }).then(function () {
-                done('Email saved', 'Thanks. If you forget your password, use “Forgot password” on the sign-in page.');
+            call('POST', 'Me/Email', { Email: v, Confirm: b.value.trim() }).then(function (r) {
+                done('Check your email', 'We sent a confirmation link to ' + r.sentTo + '. Open it to finish. Until you do, your address isn’t saved.');
+            }).catch(function (x) { err.textContent = x.message; btn.disabled = false; });
+        });
+    }
+
+    // Several different addresses are held for this person (for example from sign-up and from Seerr): ask which to use.
+    function showChoose(me) {
+        var opts = me.emailChoices.map(function (o, i) {
+            var src = { Plugin: 'saved on this server', AccountRequests: 'from your account request', Seerr: 'on your Seerr account' }[o.source] || '';
+            return '<label class="pr-opt"><input type="radio" name="prChoice" value="' + esc(o.email) + '"' + (i === 0 ? ' checked' : '') + '><span>' + esc(o.email) + (src ? ' <em>(' + esc(src) + ')</em>' : '') + '</span></label>';
+        }).join('');
+        var el = open(
+            '<h2>Which email should we use?</h2>' +
+            '<p class="pr-sub">We have more than one address for you. ' + esc(me.serverName || 'Jellyfin') + ' sends your password reset links to the one you pick.</p>' +
+            '<form id="prChooseForm">' + opts +
+            '<div class="pr-error" id="prErr" role="alert"></div>' +
+            '<button type="submit" id="prSave">Use this address</button></form>' +
+            '<p class="pr-foot"><a id="prOther">Use a different address</a></p>' + signOutLink());
+        wireSignOut(el);
+        el.querySelector('#prOther').addEventListener('click', function () { showEmail(me); });
+        el.querySelector('#prChooseForm').addEventListener('submit', function (e) {
+            e.preventDefault();
+            var picked = el.querySelector('input[name=prChoice]:checked');
+            var err = el.querySelector('#prErr'), btn = el.querySelector('#prSave');
+            if (!picked) return;
+            btn.disabled = true; err.textContent = '';
+            call('POST', 'Me/Email/Choose', { Email: picked.value }).then(function (r) {
+                if (r.pending) done('Check your email', 'That address is also used by another account, so we sent a confirmation link to ' + r.sentTo + '. Open it to finish.');
+                else done('Email saved', 'Thanks. If you forget your password, use “Forgot password” on the sign-in page.');
             }).catch(function (x) { err.textContent = x.message; btn.disabled = false; });
         });
     }
@@ -337,6 +370,11 @@
             var head = mk('div', 'prHead', '<div><div class="prTitle">Email address</div><div class="prValue' + (me.email ? '' : ' prNone') + '">' + (me.email ? esc(me.email) : 'No email address on file') + '</div></div>');
             var change = btn(me.email ? 'Change email' : 'Add email', '');
             head.appendChild(change);
+            if (me.emailChoices && me.emailChoices.length > 1) {
+                var pick = btn('Choose which email to use', '');
+                pick.addEventListener('click', function () { showChoose(me); });
+                head.appendChild(pick);
+            }
             var msg = mk('div', 'prMsg');
             msg.style.display = 'none';
             var edit = mk('div', 'prEdit');

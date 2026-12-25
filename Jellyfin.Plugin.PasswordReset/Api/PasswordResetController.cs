@@ -211,10 +211,21 @@ public class PasswordResetController : ControllerBase
         }
 
         string? email = null;
+        List<object>? emailChoices = null;
         var canChangeEmail = _reset.Ineligible(c, user) is null && !_reset.UsesLog(c, user) && Mailer.IsConfigured(c);
         if (canChangeEmail)
         {
             email = (await _emails.FindAsync(c, user.Id, ct).ConfigureAwait(false)).Email;
+
+            // Different addresses are held for this person and they never picked one: ask which to use.
+            if (!EmailLookup.LooksLikeEmail(record?.Email))
+            {
+                var choices = await _emails.ChoicesAsync(c, user.Id, ct).ConfigureAwait(false);
+                if (choices.Count >= 2)
+                {
+                    emailChoices = choices.Select(f => (object)new { email = f.Email, source = f.Source.ToString() }).ToList();
+                }
+            }
         }
 
         return Ok(new
@@ -223,6 +234,8 @@ public class PasswordResetController : ControllerBase
             serverName = _reset.ServerName,
             mustChangePassword = record?.MustChangePassword == true,
             email,
+            emailChoices,
+            pendingTo = record?.EmailChangeHash is not null && record.EmailChangeExpiresUtc > DateTime.UtcNow && record.EmailChangeNew is not null ? ResetService.Mask(record.EmailChangeNew) : null,
             canChangeEmail,
             needsEmail,
             rules = PasswordRules.Describe(c)
@@ -275,12 +288,37 @@ public class PasswordResetController : ControllerBase
             return BadRequest(new { error = "The two email addresses don't match." });
         }
 
-        _store.Update(id, r =>
+        // The address is only saved once the person opens the link emailed to it, which proves it's theirs.
+        try
         {
-            r.Email = email;
-            r.EmailUpdatedUtc = DateTime.UtcNow;
-        });
-        return Ok(new { ok = true });
+            var sentTo = await _reset.RequestEmailChangeAsync(me, email, FallbackBase, ct).ConfigureAwait(false);
+            return Ok(new { ok = true, pending = true, sentTo });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+
+    /// <summary>The person picked one of the addresses held for them.</summary>
+    [HttpPost("Me/Email/Choose")]
+    [Authorize]
+    public async Task<IActionResult> ChooseMyEmail([FromBody] EmailBody body, CancellationToken ct)
+    {
+        if (CurrentUserId is not Guid id || _users.GetUserById(id) is not { } me)
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            var sentTo = await _reset.ChooseEmailAsync(me, body.Email ?? string.Empty, FallbackBase, ct).ConfigureAwait(false);
+            return Ok(new { ok = true, pending = sentTo is not null, sentTo });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
     }
 
     /// <summary>Asks to change the email address. Nothing changes until the emailed link is opened.</summary>

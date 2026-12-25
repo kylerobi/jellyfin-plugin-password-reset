@@ -186,6 +186,49 @@ public class EmailLookup
         return result;
     }
 
+    /// <summary>
+    /// The different addresses held for this person (saved here, from Account Requests, on their Seerr account), for them to
+    /// choose between.
+    /// </summary>
+    public async Task<List<FoundEmail>> ChoicesAsync(PluginConfiguration c, Guid userId, CancellationToken ct)
+    {
+        var list = Candidates(c).TryGetValue(userId, out var local) ? new List<FoundEmail>(local) : new List<FoundEmail>();
+        if (SeerrClient.IsConfigured(c))
+        {
+            var seerr = await SeerrEmailsAsync(c, false, ct).ConfigureAwait(false);
+            if (seerr is not null && seerr.TryGetValue(userId, out var s)
+                && !list.Any(f => string.Equals(f.Email, s, StringComparison.OrdinalIgnoreCase)))
+            {
+                list.Add(new FoundEmail(s, EmailSource.Seerr));
+            }
+        }
+
+        return list;
+    }
+
+    /// <summary>True when another Jellyfin user (or their Seerr account) already has this address.</summary>
+    public async Task<bool> UsedByOtherAsync(PluginConfiguration c, Guid userId, string email, CancellationToken ct)
+    {
+        foreach (var (id, list) in Candidates(c))
+        {
+            if (id != userId && list.Any(f => string.Equals(f.Email, email, StringComparison.OrdinalIgnoreCase)))
+            {
+                return true;
+            }
+        }
+
+        if (SeerrClient.IsConfigured(c))
+        {
+            var seerr = await SeerrEmailsAsync(c, false, ct).ConfigureAwait(false);
+            if (seerr is not null && seerr.Any(kv => kv.Key != userId && string.Equals(kv.Value, email, StringComparison.OrdinalIgnoreCase)))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>Forgets the cached Seerr list, e.g. after the settings change.</summary>
     public void ClearCache()
     {

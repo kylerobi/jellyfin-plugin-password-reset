@@ -398,22 +398,14 @@ public class ResetService
     }
 
     /// <summary>
-    /// Starts an email change from the person's profile. A confirmation link goes to the address on file (or to the new
-    /// address when none is on file), so a stolen session alone can't redirect reset links. Returns where it was sent.
+    /// Starts an email change from the person's profile. A confirmation link goes to the address on file, so a stolen session
+    /// alone can't redirect reset links. It goes to the new address instead when none is on file, or when that address already
+    /// belongs to another account (so the person has to prove it's theirs). Returns where it was sent.
     /// </summary>
     public async Task<string> RequestEmailChangeAsync(User user, string newEmail, string fallbackBase, CancellationToken ct)
     {
         var c = Config;
-        if (Ineligible(c, user) is not null || UsesLog(c, user))
-        {
-            throw new InvalidOperationException("This account can't use email reset.");
-        }
-
-        if (!Mailer.IsConfigured(c))
-        {
-            throw new InvalidOperationException("Email isn't set up on this server yet.");
-        }
-
+        CheckCanChange(c, user);
         newEmail = (newEmail ?? string.Empty).Trim();
         if (!EmailLookup.LooksLikeEmail(newEmail))
         {
@@ -431,6 +423,53 @@ public class ResetService
             throw new InvalidOperationException("That is already your email address.");
         }
 
+        var usedElsewhere = await _emails.UsedByOtherAsync(c, user.Id, newEmail, ct).ConfigureAwait(false);
+        return await SendChangeLinkAsync(c, user, newEmail, usedElsewhere || found.Email is null ? newEmail : found.Email, fallbackBase, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The person picked one of the addresses held for them. It's saved straight away, unless another account already has it:
+    /// then a link goes to that address and it's saved once they open it. Returns where the link was sent, or null if saved.
+    /// </summary>
+    public async Task<string?> ChooseEmailAsync(User user, string email, string fallbackBase, CancellationToken ct)
+    {
+        var c = Config;
+        CheckCanChange(c, user);
+        email = (email ?? string.Empty).Trim();
+        var choices = await _emails.ChoicesAsync(c, user.Id, ct).ConfigureAwait(false);
+        if (!choices.Any(f => string.Equals(f.Email, email, StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new InvalidOperationException("That address isn't one of the options.");
+        }
+
+        if (await _emails.UsedByOtherAsync(c, user.Id, email, ct).ConfigureAwait(false))
+        {
+            return await SendChangeLinkAsync(c, user, email, email, fallbackBase, ct).ConfigureAwait(false);
+        }
+
+        _store.Update(user.Id, r =>
+        {
+            r.Email = email;
+            r.EmailUpdatedUtc = DateTime.UtcNow;
+        });
+        return null;
+    }
+
+    private void CheckCanChange(PluginConfiguration c, User user)
+    {
+        if (Ineligible(c, user) is not null || UsesLog(c, user))
+        {
+            throw new InvalidOperationException("This account can't use email reset.");
+        }
+
+        if (!Mailer.IsConfigured(c))
+        {
+            throw new InvalidOperationException("Email isn't set up on this server yet.");
+        }
+    }
+
+    private async Task<string> SendChangeLinkAsync(PluginConfiguration c, User user, string newEmail, string recipient, string fallbackBase, CancellationToken ct)
+    {
         var record = _store.Get(user.Id);
         var wait = Math.Max(1, c.ResendMinutes);
         if (record?.EmailChangeSentUtc is DateTime sent && DateTime.UtcNow - sent < TimeSpan.FromMinutes(wait))
@@ -438,7 +477,6 @@ public class ResetService
             throw new InvalidOperationException($"A confirmation email was sent less than {wait} minutes ago. Check your inbox, or try again shortly.");
         }
 
-        var recipient = found.Email ?? newEmail;
         var minutes = LinkMinutes(c);
         var token = ResetToken.Generate();
         _store.Update(user.Id, r =>
@@ -453,7 +491,7 @@ public class ResetService
         Func<string, string> enc = System.Net.WebUtility.HtmlEncode!;
         var body =
             $"<p>Hi {enc(user.Username)},</p>" +
-            $"<p>Someone (hopefully you) asked to change the email address for your {enc(ServerName)} account to <b>{enc(newEmail)}</b>.</p>" +
+            $"<p>Someone (hopefully you) asked to use <b>{enc(newEmail)}</b> as the email address for your {enc(ServerName)} account.</p>" +
             $"<p><a href=\"{enc(url)}\" style=\"display:inline-block;padding:.7em 1.3em;background:#00a4dc;color:#fff;border-radius:6px;text-decoration:none;font-weight:600\">Confirm the change</a></p>" +
             $"<p>The link works once and expires in {minutes} minutes. If the button doesn't work, copy this address into your browser:<br><a href=\"{enc(url)}\">{enc(url)}</a></p>" +
             "<p>If you didn't ask for this, ignore this email. Your address stays as it is.</p>";
