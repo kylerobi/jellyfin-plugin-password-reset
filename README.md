@@ -55,6 +55,8 @@ Port 587 with STARTTLS works with most providers (Gmail, iCloud, Outlook, Fastma
 
 Enter Seerr's address as Jellyfin reaches it (for example `http://seerr:5055` on the same Docker network) and its API key (Seerr → Settings → General). Seerr fills in the username as the email for imported Jellyfin users, so only real addresses are used.
 
+To make Seerr's addresses match the ones held here, open the Seerr tab and press **Preview changes**. It lists each Seerr account (matched by its linked Jellyfin user) whose email differs from the address saved in this plugin or given to Account Requests. Tick the people to change and press **Update Seerr**. Only the email is changed, and nothing is written until you press Update Seerr.
+
 ### Appearance
 
 The Forgot password page, the reset page and the add-your-email prompt can be restyled from the plugin's **Appearance** tab. Its Custom CSS is added after the plugin's own styles. The quickest change is to override the `--pr-*` variables in a `:root { }` block (for example `--pr-accent` for the button and field colour, `--pr-round` for corner rounding, `--pr-background` for the page background). The tab lists every variable and selector. Jellyfin's own Custom CSS doesn't reach the two pages, because they're separate from the web client.

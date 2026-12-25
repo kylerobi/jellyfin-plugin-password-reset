@@ -355,6 +355,110 @@ public class PasswordResetController : ControllerBase
         }
     }
 
+    /// <summary>
+    /// Compares the addresses held here (saved in the plugin, or from Account Requests) with Seerr's and lists what an update
+    /// would change. Nothing is written.
+    /// </summary>
+    [HttpGet("Seerr/Sync")]
+    [Authorize(Policy = "RequiresElevation")]
+    public async Task<IActionResult> SeerrSyncPreview(CancellationToken ct)
+    {
+        try
+        {
+            return Ok(new { items = await BuildSyncAsync(ct).ConfigureAwait(false) });
+        }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or TaskCanceledException or JsonException)
+        {
+            return BadRequest(new { error = ex is HttpRequestException or TaskCanceledException ? "Couldn't reach Seerr: " + ex.Message : ex.Message });
+        }
+    }
+
+    /// <summary>Writes this plugin's address to Seerr for the chosen Jellyfin users (or every user that would change).</summary>
+    [HttpPost("Seerr/Sync")]
+    [Authorize(Policy = "RequiresElevation")]
+    public async Task<IActionResult> SeerrSyncApply([FromBody] SyncBody body, CancellationToken ct)
+    {
+        try
+        {
+            var wanted = body.UserIds?.ToHashSet();
+            var items = await BuildSyncAsync(ct).ConfigureAwait(false);
+            var results = new List<object>();
+            var updated = 0;
+            foreach (var item in items.Where(i => i.Action == "update" && (wanted is null || wanted.Contains(i.UserId))))
+            {
+                try
+                {
+                    await _seerr.SetEmailAsync(Config, item.SeerrId, item.NewEmail!, ct).ConfigureAwait(false);
+                    updated++;
+                    results.Add(new { userId = item.UserId, ok = true });
+                }
+                catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or TaskCanceledException or JsonException)
+                {
+                    results.Add(new { userId = item.UserId, ok = false, error = ex.Message });
+                }
+            }
+
+            _emails.ClearCache();
+            return Ok(new { updated, failed = results.Count - updated, results });
+        }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or TaskCanceledException or JsonException)
+        {
+            return BadRequest(new { error = ex is HttpRequestException or TaskCanceledException ? "Couldn't reach Seerr: " + ex.Message : ex.Message });
+        }
+    }
+
+    private async Task<List<SyncItem>> BuildSyncAsync(CancellationToken ct)
+    {
+        var c = Config;
+        if (!SeerrClient.HasCredentials(c))
+        {
+            throw new InvalidOperationException("Enter the Seerr address and API key first.");
+        }
+
+        var local = _emails.LocalEmails(c);
+        var seerrUsers = await _seerr.GetUsersAsync(c, ct).ConfigureAwait(false);
+        var taken = seerrUsers.Where(u => EmailLookup.LooksLikeEmail(u.Email))
+            .GroupBy(u => u.Email.Trim(), StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First().JellyfinUserId, StringComparer.OrdinalIgnoreCase);
+        var names = _users.GetUsers().ToDictionary(u => u.Id, u => u.Username);
+        var items = new List<SyncItem>();
+        foreach (var s in seerrUsers.OrderBy(u => names.GetValueOrDefault(u.JellyfinUserId, u.Name), StringComparer.OrdinalIgnoreCase))
+        {
+            if (!local.TryGetValue(s.JellyfinUserId, out var mine))
+            {
+                continue;
+            }
+
+            string action, reason = string.Empty;
+            if (string.Equals(mine, s.Email.Trim(), StringComparison.OrdinalIgnoreCase))
+            {
+                action = "same";
+            }
+            else if (taken.TryGetValue(mine, out var other) && other != s.JellyfinUserId)
+            {
+                action = "conflict";
+                reason = "Another Seerr account already uses this address.";
+            }
+            else
+            {
+                action = "update";
+            }
+
+            items.Add(new SyncItem
+            {
+                UserId = s.JellyfinUserId,
+                SeerrId = s.Id,
+                Name = names.GetValueOrDefault(s.JellyfinUserId, s.Name),
+                SeerrEmail = s.Email,
+                NewEmail = mine,
+                Action = action,
+                Reason = reason
+            });
+        }
+
+        return items;
+    }
+
     [HttpPost("Email/Test")]
     [Authorize(Policy = "RequiresElevation")]
     public async Task<IActionResult> TestEmail([FromBody] TestEmailBody body, CancellationToken ct)
@@ -507,4 +611,26 @@ public class EmailBody
 public class TestEmailBody
 {
     public string? To { get; set; }
+}
+
+public class SyncBody
+{
+    public List<Guid>? UserIds { get; set; }
+}
+
+public class SyncItem
+{
+    public Guid UserId { get; set; }
+
+    public int SeerrId { get; set; }
+
+    public string Name { get; set; } = string.Empty;
+
+    public string SeerrEmail { get; set; } = string.Empty;
+
+    public string? NewEmail { get; set; }
+
+    public string Action { get; set; } = string.Empty;
+
+    public string Reason { get; set; } = string.Empty;
 }

@@ -127,6 +127,29 @@ public class EmailLookup
         return result;
     }
 
+    /// <summary>Addresses held by this plugin or Account Requests (not Seerr), by Jellyfin user id.</summary>
+    public Dictionary<Guid, string> LocalEmails(PluginConfiguration c)
+    {
+        var result = new Dictionary<Guid, string>();
+        if (c.UseAccountRequestsEmail)
+        {
+            foreach (var (id, email) in AccountRequestsEmails())
+            {
+                result[id] = email;
+            }
+        }
+
+        foreach (var r in _store.All())
+        {
+            if (LooksLikeEmail(r.Email))
+            {
+                result[r.UserId] = r.Email!.Trim();
+            }
+        }
+
+        return result;
+    }
+
     /// <summary>Forgets the cached Seerr list, e.g. after the settings change.</summary>
     public void ClearCache()
     {
