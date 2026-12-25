@@ -1,4 +1,5 @@
 using Jellyfin.Plugin.PasswordReset.Configuration;
+using Jellyfin.Plugin.PasswordReset.Data;
 using MediaBrowser.Common.Configuration;
 using MediaBrowser.Common.Plugins;
 using MediaBrowser.Model.Plugins;
@@ -18,6 +19,7 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
         : base(applicationPaths, xmlSerializer)
     {
         Instance = this;
+        PrivateFile.Restrict(ConfigurationFilePath);
         MigrateEmailTemplate();
         MigrateAdminResetLog();
     }
@@ -54,6 +56,13 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
         }
 
         SaveConfiguration();
+    }
+
+    /// <summary>The settings hold the mail password and Seerr key, so keep the file private however it was created.</summary>
+    public override void SaveConfiguration(PluginConfiguration config)
+    {
+        base.SaveConfiguration(config);
+        PrivateFile.Restrict(ConfigurationFilePath);
     }
 
     public override string Name => "Password Reset";

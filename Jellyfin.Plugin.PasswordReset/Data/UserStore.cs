@@ -104,6 +104,7 @@ public class UserStore
         ConfigurationsPath = paths.PluginConfigurationsPath;
         AdminLinkFile = Path.Combine(dir, "admin-reset-link.txt");
         EmailTestFile = Path.Combine(dir, "email-tested.txt");
+        PrivateFile.RestrictAll(_path);
         _items = Load().ToDictionary(x => x.UserId);
     }
 
@@ -163,14 +164,19 @@ public class UserStore
         return result;
     }
 
-    public void Remove(Guid userId)
+    /// <summary>Forgets everyone the test says no longer has an account, and returns how many.</summary>
+    public int RemoveWhere(Func<Guid, bool> gone)
     {
         lock (_lock)
         {
-            if (_items.Remove(userId))
+            var ids = _items.Keys.Where(gone).ToList();
+            ids.ForEach(id => _items.Remove(id));
+            if (ids.Count > 0)
             {
                 Save();
             }
+
+            return ids.Count;
         }
     }
 
@@ -202,8 +208,6 @@ public class UserStore
 
     private void Save()
     {
-        var tmp = _path + ".tmp";
-        File.WriteAllText(tmp, JsonSerializer.Serialize(_items.Values.ToList(), JsonOptions));
-        File.Move(tmp, _path, true);
+        PrivateFile.Write(_path, JsonSerializer.Serialize(_items.Values.ToList(), JsonOptions));
     }
 }
