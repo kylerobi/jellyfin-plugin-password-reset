@@ -36,6 +36,16 @@ public class UserRecord
     public DateTime? TempUsedUtc { get; set; }
 
     public DateTime? PasswordChangedUtc { get; set; }
+
+    /// <summary>SHA-256 of the token in the confirmation link for a requested email change.</summary>
+    public string? EmailChangeHash { get; set; }
+
+    /// <summary>The address the person asked to switch to, applied once the link is opened.</summary>
+    public string? EmailChangeNew { get; set; }
+
+    public DateTime? EmailChangeSentUtc { get; set; }
+
+    public DateTime? EmailChangeExpiresUtc { get; set; }
 }
 
 /// <summary>Keeps the user records in users.json in the plugin's data folder.</summary>

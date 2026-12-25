@@ -397,6 +397,110 @@ public class ResetService
         });
     }
 
+    /// <summary>
+    /// Starts an email change from the person's profile. A confirmation link goes to the address on file (or to the new
+    /// address when none is on file), so a stolen session alone can't redirect reset links. Returns where it was sent.
+    /// </summary>
+    public async Task<string> RequestEmailChangeAsync(User user, string newEmail, string fallbackBase, CancellationToken ct)
+    {
+        var c = Config;
+        if (Ineligible(c, user) is not null || UsesLog(c, user))
+        {
+            throw new InvalidOperationException("This account can't use email reset.");
+        }
+
+        if (!Mailer.IsConfigured(c))
+        {
+            throw new InvalidOperationException("Email isn't set up on this server yet.");
+        }
+
+        newEmail = (newEmail ?? string.Empty).Trim();
+        if (!EmailLookup.LooksLikeEmail(newEmail))
+        {
+            throw new InvalidOperationException("Enter a valid email address, like name@example.com.");
+        }
+
+        var found = await _emails.FindAsync(c, user.Id, ct).ConfigureAwait(false);
+        if (found.Email is null && found.Source == EmailSource.Seerr)
+        {
+            throw new InvalidOperationException("Your current address couldn't be looked up right now. Try again later.");
+        }
+
+        if (string.Equals(found.Email, newEmail, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("That is already your email address.");
+        }
+
+        var record = _store.Get(user.Id);
+        var wait = Math.Max(1, c.ResendMinutes);
+        if (record?.EmailChangeSentUtc is DateTime sent && DateTime.UtcNow - sent < TimeSpan.FromMinutes(wait))
+        {
+            throw new InvalidOperationException($"A confirmation email was sent less than {wait} minutes ago. Check your inbox, or try again shortly.");
+        }
+
+        var recipient = found.Email ?? newEmail;
+        var minutes = LinkMinutes(c);
+        var token = ResetToken.Generate();
+        _store.Update(user.Id, r =>
+        {
+            r.EmailChangeHash = ResetToken.Hash(token);
+            r.EmailChangeNew = newEmail;
+            r.EmailChangeSentUtc = DateTime.UtcNow;
+            r.EmailChangeExpiresUtc = DateTime.UtcNow.AddMinutes(minutes);
+        });
+
+        var url = PublicBase(c, fallbackBase) + "/PasswordReset/ConfirmEmail#" + token;
+        Func<string, string> enc = System.Net.WebUtility.HtmlEncode!;
+        var body =
+            $"<p>Hi {enc(user.Username)},</p>" +
+            $"<p>Someone (hopefully you) asked to change the email address for your {enc(ServerName)} account to <b>{enc(newEmail)}</b>.</p>" +
+            $"<p><a href=\"{enc(url)}\" style=\"display:inline-block;padding:.7em 1.3em;background:#00a4dc;color:#fff;border-radius:6px;text-decoration:none;font-weight:600\">Confirm the change</a></p>" +
+            $"<p>The link works once and expires in {minutes} minutes. If the button doesn't work, copy this address into your browser:<br><a href=\"{enc(url)}\">{enc(url)}</a></p>" +
+            "<p>If you didn't ask for this, ignore this email. Your address stays as it is.</p>";
+        try
+        {
+            await _mailer.SendAsync(c, recipient, $"Confirm your new {ServerName} email address", body, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _store.Update(user.Id, r => r.EmailChangeHash = null);
+            _logger.LogError(ex, "Could not email an email-change confirmation to {User}", user.Username);
+            throw new InvalidOperationException("The confirmation email couldn't be sent. Try again later.");
+        }
+
+        return Mask(recipient);
+    }
+
+    /// <summary>Applies a confirmed email change. Returns the new address, or null if the link is invalid, used or expired.</summary>
+    public string? ConfirmEmailChange(string? token)
+    {
+        if (!ResetToken.LooksValid(token))
+        {
+            return null;
+        }
+
+        var hash = ResetToken.Hash(token!);
+        var record = _store.All().FirstOrDefault(r => r.EmailChangeHash is not null && ResetToken.SameHash(r.EmailChangeHash, hash));
+        if (record is null || record.EmailChangeExpiresUtc is not DateTime exp || exp < DateTime.UtcNow
+            || !EmailLookup.LooksLikeEmail(record.EmailChangeNew)
+            || _users.GetUserById(record.UserId) is not { } user || Ineligible(Config, user) is not null)
+        {
+            return null;
+        }
+
+        var email = record.EmailChangeNew!;
+        _store.Update(record.UserId, r =>
+        {
+            r.Email = email;
+            r.EmailUpdatedUtc = DateTime.UtcNow;
+            r.EmailChangeHash = null;
+            r.EmailChangeNew = null;
+            r.EmailChangeExpiresUtc = null;
+        });
+        _logger.LogInformation("{User} confirmed a new email address", user.Username);
+        return email;
+    }
+
     public static string PublicBase(PluginConfiguration c, string fallbackBase) =>
         (string.IsNullOrWhiteSpace(c.PublicUrl) ? fallbackBase : c.PublicUrl.Trim()).TrimEnd('/');
 

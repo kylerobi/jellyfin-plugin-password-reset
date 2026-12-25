@@ -76,6 +76,28 @@ public class PasswordResetController : ControllerBase
         return Page("reset.html", new { serverName = _reset.ServerName, rules = PasswordRules.Describe(c), minutes = ResetService.LinkMinutes(c), signsOut = c.SignOutOtherDevices });
     }
 
+    /// <summary>The page the emailed "confirm your new address" link opens. The token is after the #.</summary>
+    [HttpGet("ConfirmEmail")]
+    [AllowAnonymous]
+    [Produces(MediaTypeNames.Text.Html)]
+    public IActionResult ConfirmEmailPage() => Page("confirmemail.html", new { serverName = _reset.ServerName });
+
+    [HttpPost("ConfirmEmail/Complete")]
+    [AllowAnonymous]
+    [Consumes(MediaTypeNames.Application.Json)]
+    public IActionResult ConfirmEmail([FromBody] TokenBody body)
+    {
+        if (!_throttle.TryCount("link:" + Address, 60))
+        {
+            return StatusCode(429, new { error = "Too many attempts from your network. Please try again in an hour." });
+        }
+
+        var email = _reset.ConfirmEmailChange(body.Token);
+        return email is null
+            ? BadRequest(new { error = "This link has expired or was already used. Ask for a new one from your profile.", expired = true })
+            : Ok(new { ok = true, email });
+    }
+
     /// <summary>Whether a reset link is still good, and whose it is.</summary>
     [HttpPost("Reset/Check")]
     [AllowAnonymous]
@@ -117,7 +139,7 @@ public class PasswordResetController : ControllerBase
     {
         var type = name switch
         {
-            "forgot.js" or "reset.js" => "text/javascript",
+            "forgot.js" or "reset.js" or "confirmemail.js" => "text/javascript",
             "style.css" => "text/css",
             _ => null
         };
@@ -188,11 +210,20 @@ public class PasswordResetController : ControllerBase
             needsEmail = found.Email is null && found.Source != EmailSource.Seerr;
         }
 
+        string? email = null;
+        var canChangeEmail = _reset.Ineligible(c, user) is null && !_reset.UsesLog(c, user) && Mailer.IsConfigured(c);
+        if (canChangeEmail)
+        {
+            email = (await _emails.FindAsync(c, user.Id, ct).ConfigureAwait(false)).Email;
+        }
+
         return Ok(new
         {
             username = user.Username,
             serverName = _reset.ServerName,
             mustChangePassword = record?.MustChangePassword == true,
+            email,
+            canChangeEmail,
             needsEmail,
             rules = PasswordRules.Describe(c)
         });
@@ -250,6 +281,37 @@ public class PasswordResetController : ControllerBase
             r.EmailUpdatedUtc = DateTime.UtcNow;
         });
         return Ok(new { ok = true });
+    }
+
+    /// <summary>Asks to change the email address. Nothing changes until the emailed link is opened.</summary>
+    [HttpPost("Me/Email/Change")]
+    [Authorize]
+    public async Task<IActionResult> ChangeMyEmail([FromBody] EmailBody body, CancellationToken ct)
+    {
+        if (CurrentUserId is not Guid id || _users.GetUserById(id) is not { } me)
+        {
+            return Unauthorized();
+        }
+
+        if (!_throttle.TryCount("emailchange:" + id, 10))
+        {
+            return StatusCode(429, new { error = "Too many attempts. Please try again in an hour." });
+        }
+
+        if (!string.Equals((body.Email ?? string.Empty).Trim(), (body.Confirm ?? string.Empty).Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            return BadRequest(new { error = "The two email addresses don't match." });
+        }
+
+        try
+        {
+            var sentTo = await _reset.RequestEmailChangeAsync(me, body.Email ?? string.Empty, FallbackBase, ct).ConfigureAwait(false);
+            return Ok(new { ok = true, sentTo });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
     }
 
     // ---------------- Admin ----------------

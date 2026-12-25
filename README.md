@@ -51,6 +51,10 @@ Screenshots are from a stock Jellyfin 12.4 web client with no custom CSS.
 
 Port 587 with STARTTLS works with most providers (Gmail, iCloud, Outlook, Fastmail); port 465 isn't supported. Use an app password where your provider needs one. The email's subject and message can be edited, with placeholders `{username}`, `{resetUrl}`, `{minutes}`, `{serverName}` and `{loginUrl}`. Emails edited in version 0.1.0.x (which sent temporary passwords) are switched to the new default, since they have no link.
 
+### Profile page
+
+On each person's own profile page in the web client, the plugin shows their email address with a **Change email address** button, and the password fields sit behind a **Change password** button. To change the address, the person enters the new one twice and a confirmation link is emailed to the address on file (or to the new address when none is on file yet). The address only changes once that link is opened, so a signed-in session on its own can't redirect reset links. The section is hidden for accounts that can't use email reset, or while email isn't set up.
+
 ### Seerr
 
 Enter Seerr's address as Jellyfin reaches it (for example `http://seerr:5055` on the same Docker network) and its API key (Seerr → Settings → General). Seerr fills in the username as the email for imported Jellyfin users, so only real addresses are used.
