@@ -744,6 +744,7 @@ public class PasswordResetController : ControllerBase
     {
         var c = new PluginConfiguration
         {
+            UseEmailHub = body.UseEmailHub,
             EmailStyled = body.EmailStyled,
             EmailUseAccountRequestsLook = body.EmailUseAccountRequestsLook,
             EmailAccentColor = body.EmailAccentColor ?? string.Empty,
@@ -780,6 +781,11 @@ public class PasswordResetController : ControllerBase
             html = await _mailer.PreviewAsync(c, Mailer.Fill(message, values, true), _reset.ServerName, ct).ConfigureAwait(false)
         });
     }
+
+    /// <summary>Whether the Email Hub plugin can send for this one.</summary>
+    [HttpGet("Email/Hub")]
+    [Authorize(Policy = "RequiresElevation")]
+    public IActionResult EmailHubStatus() => Ok(new { installed = EmailHubBridge.IsInstalled, ready = EmailHubBridge.IsReady });
 
     [HttpGet("Email/Default")]
     [Authorize(Policy = "RequiresElevation")]
@@ -926,6 +932,8 @@ public class PreviewBody
 {
     /// <summary>Which email: reset, confirm or notice.</summary>
     public string? Kind { get; set; }
+
+    public bool UseEmailHub { get; set; }
 
     public bool EmailStyled { get; set; }
 

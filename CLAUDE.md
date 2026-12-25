@@ -48,6 +48,7 @@ To install a test build by hand:
 
 ## How it hooks into Jellyfin
 
+- "Send emails with: Email Hub" (`UseEmailHub`, off by default) hands only the message to the Email Hub plugin through `Services/EmailHubBridge.cs`, which finds its `HubApi` class by reflection. Its names and signatures must match that class. While Email Hub isn't ready, this plugin's own mail server is used. The file is the same in Account Requests and Password Reset.
 - `WebHooks` is registered as an `IStartupFilter`, so it runs before Jellyfin's `app.Map(baseUrl)`: request paths still include the base URL.
 - It checks the rules on `POST /Users/{id}/Password` and `POST /Users/Password`, and adds `client.js` to `/web/` and `/web/index.html` (stripping `Accept-Encoding` and cache headers so the HTML can be edited). Any failure there must fall through to Jellyfin's own handling.
 - Reset links are `/PasswordReset/Reset#<token>`; the page posts the token to `Reset/Check` and `Reset/Complete`. Version 0.1.0.x sent temporary passwords instead; `TempHash`/`MustChangePassword` and the client's new-password prompt are only kept for those.

@@ -275,6 +275,17 @@
                 <section class="pr-card">
                     <h2>Mail server</h2>
                     <p class="pr-lead">The email account that sends the messages.</p>
+                    <div class="inputContainer">
+                        <label class="inputLabel" for="SendWith">Send emails with</label>
+                        <select class="pr-select" id="SendWith">
+                            <option value="own">This plugin's mail server and look</option>
+                            <option value="hub">Email Hub</option>
+                        </select>
+                        <div class="fieldDescription" data-send="hub">Only the message comes from here. Email Hub adds its logo, colours and banner, and sends it.</div>
+                        <div class="pr-more">Email Hub is a separate plugin with one mail server and one look for every plugin's emails. If it's removed or not set up, this plugin's own mail server is used.</div>
+                    </div>
+                    <div class="pr-msg" id="HubMsg"></div>
+                    <div data-send="own">
                     <button is="emby-button" type="button" id="ImportArBtn" class="raised emby-button"><span>Copy from Account Requests</span></button>
                     <div class="fieldDescription" style="margin-bottom:1.1em">Fills these in, and the Seerr connection, from that plugin if you use it.</div>
                     <div class="pr-msg" id="ImportMsg"></div>
@@ -291,6 +302,7 @@
                         <div class="fieldDescription">On for port 587, which most providers use.</div>
                         <div class="pr-more">Most providers (Gmail, iCloud, Outlook, Fastmail) take port 587 with STARTTLS. Port 465 (TLS on connect) isn't supported. Use an app password where your provider needs one; Gmail and iCloud do when two-factor sign-in is on. The From address usually has to be your own address at that provider.</div>
                     </div>
+                    </div>
                     <div class="pr-divide">
                     <div class="pr-inline">
                     <div class="inputContainer"><input is="emby-input" type="email" id="TestEmailTo" label="Send a test email to" /></div>
@@ -299,7 +311,7 @@
                     <div class="pr-msg" id="EmailMsg"></div>
                     </div>
                 </section>
-                <section class="pr-card">
+                <section class="pr-card" data-send="own">
                     <h2>Look</h2>
                     <div class="inputContainer">
                         <label class="inputLabel" for="LookMode">Emails look like</label>
@@ -612,6 +624,10 @@
             // ---------- settings ----------
             // Drop-downs that each stand for two saved settings. They're written only when changed.
             var modes = {
+                SendWith: {
+                    read: function (c) { return c.UseEmailHub ? 'hub' : 'own'; },
+                    write: function (c, v) { c.UseEmailHub = v === 'hub'; }
+                },
                 AdminMode: {
                     read: function (c) { return c.AllowAdmins ? 'email' : c.AdminResetToLog ? 'file' : 'off'; },
                     write: function (c, v) { c.AllowAdmins = v === 'email'; c.AdminResetToLog = v === 'file'; }
@@ -622,8 +638,19 @@
                 }
             };
 
+            // Email Hub or this plugin's own mail server. Its own settings stay saved, and hidden, while Email Hub is used.
+            var hub = null;
+            function showSendWith() {
+                var on = $('SendWith').value === 'hub';
+                all('[data-send]').forEach(function (el) { el.hidden = (el.getAttribute('data-send') === 'hub') !== on; });
+                if (!on || !hub || hub.ready) say('HubMsg', '');
+                else say('HubMsg', hub.installed ? 'Fill in the mail server in Email Hub first. Until then, this plugin\'s own is used.' : 'Email Hub isn\'t installed, or needs an update. Until then, this plugin\'s own mail server is used.', 'err');
+            }
+            function loadHub() { return api('GET', 'PasswordReset/Email/Hub').then(function (r) { hub = r; showSendWith(); showSetup(); }, function () { }); }
+
             // Show only what goes with the chosen option.
             function showWhen() {
+                showSendWith();
                 all('[data-when]').forEach(function (el) {
                     var w = el.getAttribute('data-when').split('=');
                     el.hidden = $(w[0]).value !== w[1];
@@ -643,7 +670,7 @@
             // What still has to be filled in before resets work, from the saved settings.
             function showSetup() {
                 var todo = [];
-                if (!config.SmtpHost || !config.SmtpFromAddress) todo.push(['email', 'Add your mail server', 'so emails can be sent']);
+                if (!(config.UseEmailHub && (!hub || hub.ready)) && (!config.SmtpHost || !config.SmtpFromAddress)) todo.push(['email', 'Add your mail server', 'so emails can be sent']);
                 if (!config.PublicUrl) todo.push(['reset', 'Set the public Jellyfin address', 'so links in emails work away from home']);
                 if (!config.Enabled) todo.push(['reset', 'Turn on Forgot password', 'so people can reset from the sign-in page']);
                 $('SetupList').innerHTML = todo.map(function (t) { return '<li><button type="button" data-go="' + t[0] + '">' + t[1] + '</button> ' + t[2] + '.</li>'; }).join('');
@@ -683,6 +710,7 @@
                 collect(c);
                 api('POST', 'PasswordReset/Email/Preview', {
                     Kind: $('PreviewKind').value,
+                    UseEmailHub: c.UseEmailHub,
                     EmailStyled: c.EmailStyled,
                     EmailUseAccountRequestsLook: c.EmailUseAccountRequestsLook,
                     EmailAccentColor: c.EmailAccentColor,
@@ -715,7 +743,7 @@
                 $('PasswordResetForm').addEventListener(n, function (e) {
                     showWhen();
                     showColours();
-                    if (e.target.matches('[data-key], [data-for], #AdminMode, #LookMode')) { setDirty(true); previewSoon(); }
+                    if (e.target.matches('[data-key], [data-for], #AdminMode, #LookMode, #SendWith')) { setDirty(true); previewSoon(); }
                 });
             });
 
@@ -880,6 +908,7 @@
                     config = c;
                     fill();
                     if (!infoized) { infoize(); infoized = true; }
+                    loadHub();
                     api('GET', 'PasswordReset/Email/Logo').then(showLogo, function () { });
                     return loadUsers(false);
                 }).finally(function () { Dashboard.hideLoadingMsg(); $('SaveRow').style.display = currentTab() === 'users' ? 'none' : ''; });
