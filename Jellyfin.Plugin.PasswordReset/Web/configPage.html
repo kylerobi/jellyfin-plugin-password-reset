@@ -207,7 +207,7 @@
                 <h2 class="sectionTitle" style="margin-top:.5em">Custom CSS</h2>
                 <div class="inputContainer"><textarea class="pr-code" data-key="CustomCss" id="CustomCss" rows="12" spellcheck="false" placeholder=":root {&#10;  --pr-accent: #00a4dc;&#10;}"></textarea></div>
                 <div class="fieldDescription">Added after the plugin's own styles on the Forgot password page, the reset page and the add-your-email prompt. Save, then reload the page to see it.</div>
-                <div class="pr-more">The Forgot password and reset pages are separate pages, so Jellyfin's own Custom CSS (Dashboard → General → Branding) doesn't reach them. Put changes for them here. The add-your-email prompt shows inside the web client, so it gets both: Jellyfin's CSS and this. If both set the same thing, this one wins. Signed-out visitors download this CSS, so don't put anything private in it.</div>
+                <div class="pr-more">The Forgot password and reset pages are separate pages. They load Jellyfin's own Custom CSS (Dashboard → General → Branding) first, and the colours, rounding and blur follow your theme's variables (such as --theme-base-colour and --theme-roundness) when it has them. Put anything specific to these pages here. The add-your-email prompt shows inside the web client, so it gets both: Jellyfin's CSS and this. If both set the same thing, this one wins. Signed-out visitors download this CSS, so don't put anything private in it.</div>
                 <button is="emby-button" type="button" id="CssExampleBtn" class="raised emby-button"><span>Insert example</span></button>
                 <a is="emby-linkbutton" class="raised emby-button" id="CssPreview" target="_blank" rel="noopener" href="#"><span>Open the Forgot password page</span></a>
 
@@ -216,20 +216,20 @@
                 <table class="pr-users pr-ref">
                     <thead><tr><th>Variable</th><th>Default</th><th>What it changes</th></tr></thead>
                     <tbody>
-                        <tr><td><code>--pr-accent</code></td><td><code>#096b48</code></td><td>Buttons, the done tick, field labels and focused fields</td></tr>
-                        <tr><td><code>--pr-accent-hover</code></td><td><code>#0b8259</code></td><td>Buttons under the mouse</td></tr>
+                        <tr><td><code>--pr-accent</code></td><td>theme base colour, else <code>#00a4dc</code></td><td>Buttons, the done tick, field labels and focused fields</td></tr>
+                        <tr><td><code>--pr-accent-hover</code></td><td>a lighter accent</td><td>Buttons under the mouse</td></tr>
                         <tr><td><code>--pr-button-text</code></td><td><code>#fff</code></td><td>Text on buttons</td></tr>
                         <tr><td><code>--pr-box</code></td><td><code>#000000bf</code></td><td>The box everything sits in</td></tr>
-                        <tr><td><code>--pr-blur</code></td><td><code>16px</code></td><td>Blur behind the box</td></tr>
-                        <tr><td><code>--pr-round</code></td><td><code>2rem</code></td><td>Corner rounding of the box and buttons (<code>6px</code> for square-ish)</td></tr>
-                        <tr><td><code>--pr-field-round</code></td><td><code>8px</code></td><td>Corner rounding of the text boxes (<code>2rem</code> for pills)</td></tr>
+                        <tr><td><code>--pr-blur</code></td><td>theme blur, else <code>16px</code></td><td>Blur behind the box</td></tr>
+                        <tr><td><code>--pr-round</code></td><td>theme roundness, else <code>2rem</code></td><td>Corner rounding of the box and buttons (<code>6px</code> for square-ish)</td></tr>
+                        <tr><td><code>--pr-field-round</code></td><td>theme input roundness, else <code>8px</code></td><td>Corner rounding of the text boxes (<code>2rem</code> for pills)</td></tr>
                         <tr><td><code>--pr-field</code></td><td><code>#333</code></td><td>Field background</td></tr>
                         <tr><td><code>--pr-field-focus</code></td><td>the accent</td><td>Field background while typing</td></tr>
                         <tr><td><code>--pr-label</code></td><td>the accent</td><td>Field labels</td></tr>
-                        <tr><td><code>--pr-text</code></td><td><code>#dbdbdb</code></td><td>Normal text</td></tr>
+                        <tr><td><code>--pr-text</code></td><td>theme text colour, else <code>#dbdbdb</code></td><td>Normal text</td></tr>
                         <tr><td><code>--pr-heading</code></td><td><code>#fff</code></td><td>Headings</td></tr>
                         <tr><td><code>--pr-muted</code></td><td><code>#a8a8a8</code></td><td>Explanations and unmet password rules</td></tr>
-                        <tr><td><code>--pr-ok</code></td><td><code>#5dd000</code></td><td>Password rules that are met</td></tr>
+                        <tr><td><code>--pr-ok</code></td><td>theme watched colour, else <code>#5dd000</code></td><td>Password rules that are met</td></tr>
                         <tr><td><code>--pr-error</code></td><td><code>#ff7a7a</code></td><td>Error messages</td></tr>
                         <tr><td><code>--pr-font</code></td><td>Noto Sans</td><td>Font</td></tr>
                         <tr><td><code>--pr-bg</code></td><td><code>#101010</code></td><td>Page background colour (pages only)</td></tr>
