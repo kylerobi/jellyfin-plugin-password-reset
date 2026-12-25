@@ -16,6 +16,8 @@ public sealed record EmailLook(string Accent, string Header, string LogoUrl, (by
 
     private const string AccountRequestsAccent = "#096b48";
     private const int MaxLogoBytes = 1_000_000;
+    private const string LogoFile = "logo.bin";
+    private const string LogoTypeFile = "logo.type";
 
     /// <summary>
     /// The look to use: Account Requests' own colours and logo when that's on and the plugin has settings, otherwise this
@@ -23,29 +25,76 @@ public sealed record EmailLook(string Accent, string Header, string LogoUrl, (by
     /// </summary>
     public static EmailLook Load(PluginConfiguration c, string configurationsPath)
     {
-        if (c.EmailUseAccountRequestsLook)
+        try
         {
-            try
+            if (c.EmailUseAccountRequestsLook && AccountRequestsSettings(configurationsPath) is { } root)
             {
-                var path = Path.Combine(configurationsPath, "Jellyfin.Plugin.AccountRequests.xml");
-                if (File.Exists(path) && XDocument.Load(path).Root is { } root)
-                {
-                    var accent = Colour(root.Element("EmailAccentColor")?.Value, AccountRequestsAccent);
-                    return new EmailLook(
-                        accent,
-                        Colour(root.Element("EmailHeaderColor")?.Value, accent),
-                        root.Element("EmailLogoUrl")?.Value.Trim() ?? string.Empty,
-                        UploadedLogo(Path.Combine(configurationsPath, "AccountRequests")));
-                }
+                return FromAccountRequests(root, configurationsPath);
             }
-            catch (Exception ex) when (ex is IOException or XmlException or UnauthorizedAccessException)
-            {
-                // Fall back to this plugin's own look: an email that looks different beats one that isn't sent.
-            }
+        }
+        catch (Exception ex) when (ex is IOException or XmlException or UnauthorizedAccessException)
+        {
+            // Fall back to this plugin's own look: an email that looks different beats one that isn't sent.
         }
 
         var own = Colour(c.EmailAccentColor, DefaultAccent);
-        return new EmailLook(own, Colour(c.EmailHeaderColor, own), (c.EmailLogoUrl ?? string.Empty).Trim(), null);
+        var url = (c.EmailLogoUrl ?? string.Empty).Trim();
+        return new EmailLook(own, Colour(c.EmailHeaderColor, own), url, url.Length > 0 ? null : CopiedLogo(configurationsPath));
+    }
+
+    /// <summary>
+    /// Copies the look set in Account Requests into this plugin's own settings (not saved here), so it can be changed
+    /// separately and stays if that plugin is removed. False if Account Requests has no settings.
+    /// </summary>
+    public static bool CopyFromAccountRequests(PluginConfiguration c, string configurationsPath)
+    {
+        if (AccountRequestsSettings(configurationsPath) is not { } root)
+        {
+            return false;
+        }
+
+        var look = FromAccountRequests(root, configurationsPath);
+        if (look.Logo is { } logo)
+        {
+            var dir = OwnFolder(configurationsPath);
+            Directory.CreateDirectory(dir);
+            File.WriteAllBytes(Path.Combine(dir, LogoFile), logo.Bytes);
+            File.WriteAllText(Path.Combine(dir, LogoTypeFile), logo.Type);
+        }
+        else
+        {
+            RemoveCopiedLogo(configurationsPath);
+        }
+
+        c.EmailUseAccountRequestsLook = false;
+        c.EmailStyled = !string.Equals(root.Element("EmailStyled")?.Value.Trim(), "false", StringComparison.OrdinalIgnoreCase);
+        c.EmailAccentColor = look.Accent;
+        c.EmailHeaderColor = look.Header == look.Accent ? string.Empty : look.Header;
+        c.EmailLogoUrl = look.Logo is null ? look.LogoUrl : string.Empty;
+        return true;
+    }
+
+    /// <summary>The logo copied from Account Requests, if there is one.</summary>
+    public static (byte[] Bytes, string Type)? CopiedLogo(string configurationsPath)
+    {
+        try
+        {
+            return UploadedLogo(OwnFolder(configurationsPath));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    public static void RemoveCopiedLogo(string configurationsPath)
+    {
+        var dir = OwnFolder(configurationsPath);
+        if (Directory.Exists(dir))
+        {
+            File.Delete(Path.Combine(dir, LogoFile));
+            File.Delete(Path.Combine(dir, LogoTypeFile));
+        }
     }
 
     /// <summary>Wraps a message in the layout. <paramref name="logoSrc"/> is a cid: address, or empty for the server's name.</summary>
@@ -68,6 +117,24 @@ public sealed record EmailLook(string Accent, string Header, string LogoUrl, (by
             + "</table></td></tr></table></body></html>";
     }
 
+    private static string OwnFolder(string configurationsPath) => Path.Combine(configurationsPath, "PasswordReset");
+
+    private static XElement? AccountRequestsSettings(string configurationsPath)
+    {
+        var path = Path.Combine(configurationsPath, "Jellyfin.Plugin.AccountRequests.xml");
+        return File.Exists(path) ? XDocument.Load(path).Root : null;
+    }
+
+    private static EmailLook FromAccountRequests(XElement root, string configurationsPath)
+    {
+        var accent = Colour(root.Element("EmailAccentColor")?.Value, AccountRequestsAccent);
+        return new EmailLook(
+            accent,
+            Colour(root.Element("EmailHeaderColor")?.Value, accent),
+            root.Element("EmailLogoUrl")?.Value.Trim() ?? string.Empty,
+            UploadedLogo(Path.Combine(configurationsPath, "AccountRequests")));
+    }
+
     private static string Colour(string? value, string fallback)
     {
         var v = (value ?? string.Empty).Trim();
@@ -76,8 +143,8 @@ public sealed record EmailLook(string Accent, string Header, string LogoUrl, (by
 
     private static (byte[] Bytes, string Type)? UploadedLogo(string dir)
     {
-        var path = Path.Combine(dir, "logo.bin");
-        var typePath = Path.Combine(dir, "logo.type");
+        var path = Path.Combine(dir, LogoFile);
+        var typePath = Path.Combine(dir, LogoTypeFile);
         if (!File.Exists(path) || !File.Exists(typePath) || new FileInfo(path).Length is 0 or > MaxLogoBytes)
         {
             return null;

@@ -699,6 +699,53 @@ public class PasswordResetController : ControllerBase
     [Authorize(Policy = "RequiresElevation")]
     public IActionResult DefaultEmail() => Ok(new { subject = PluginConfiguration.DefaultSubject, body = PluginConfiguration.DefaultBody });
 
+    /// <summary>Copies the Account Requests emails' layout, colours and logo into this plugin's own settings, and saves them.</summary>
+    [HttpPost("Email/CopyLook")]
+    [Authorize(Policy = "RequiresElevation")]
+    public IActionResult CopyEmailLook()
+    {
+        var c = Config;
+        try
+        {
+            if (!EmailLook.CopyFromAccountRequests(c, _store.ConfigurationsPath))
+            {
+                return NotFound(new { error = "The Account Requests plugin's settings weren't found." });
+            }
+        }
+        catch (Exception ex) when (ex is IOException or System.Xml.XmlException or UnauthorizedAccessException)
+        {
+            return BadRequest(new { error = "Couldn't copy the email format: " + ex.Message });
+        }
+
+        Plugin.Instance!.SaveConfiguration();
+        return Ok(new
+        {
+            settings = new Dictionary<string, object>
+            {
+                ["EmailUseAccountRequestsLook"] = c.EmailUseAccountRequestsLook,
+                ["EmailStyled"] = c.EmailStyled,
+                ["EmailAccentColor"] = c.EmailAccentColor,
+                ["EmailHeaderColor"] = c.EmailHeaderColor,
+                ["EmailLogoUrl"] = c.EmailLogoUrl
+            },
+            messageEdited = c.ResetBody.ReplaceLineEndings("\n").Trim() != PluginConfiguration.DefaultBody
+        });
+    }
+
+    /// <summary>The logo copied from Account Requests, for the settings page. Empty if there's none.</summary>
+    [HttpGet("Email/Logo")]
+    [Authorize(Policy = "RequiresElevation")]
+    public IActionResult EmailLogo()
+        => Ok(new { src = EmailLook.CopiedLogo(_store.ConfigurationsPath) is { } logo ? $"data:{logo.Type};base64,{Convert.ToBase64String(logo.Bytes)}" : string.Empty });
+
+    [HttpDelete("Email/Logo")]
+    [Authorize(Policy = "RequiresElevation")]
+    public IActionResult RemoveEmailLogo()
+    {
+        EmailLook.RemoveCopiedLogo(_store.ConfigurationsPath);
+        return Ok(new { src = string.Empty });
+    }
+
     /// <summary>The mail server and Seerr settings saved in the Account Requests plugin, to copy into this one.</summary>
     [HttpGet("Import/AccountRequests")]
     [Authorize(Policy = "RequiresElevation")]

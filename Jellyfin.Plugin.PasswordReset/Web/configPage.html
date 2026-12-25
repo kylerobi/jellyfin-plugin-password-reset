@@ -35,7 +35,9 @@
                 #PasswordResetPage .pr-pill.none { background: #555; color: #fff; }
                 #PasswordResetPage .pr-row-msg { font-size: .85em; }
                 #PasswordResetPage .prInfo { position: relative; display: inline-flex; align-items: center; vertical-align: middle; margin-left: .35em; cursor: help; opacity: .7; font-size: 1rem; line-height: 1; font-weight: normal; }
-                #PasswordResetPage .prInfo:hover, #PasswordResetPage .prInfo:focus-visible, #PasswordResetPage .prInfo.open { opacity: 1; }
+                #PasswordResetPage .prInfo:hover, #PasswordResetPage .prInfo:focus-within, #PasswordResetPage .prInfo.open { opacity: 1; }
+                /* Jellyfin gives every checkbox row its own layer, so the next row would draw over an open popup. */
+                #PasswordResetPage .checkboxContainer:has(.prInfo:hover, .prInfo:focus-within, .prInfo.open) { z-index: 1001; }
                 #PasswordResetPage .prInfo > .material-icons { font-size: 1.15em; }
                 #PasswordResetPage .prInfoPopup { display: none; position: absolute; left: -.5em; top: calc(100% + 6px); z-index: 1000; width: max-content; max-width: min(30em, 85vw); padding: .7em .9em; background: #202020; color: #eee; border: 1px solid rgba(255,255,255,.2); border-radius: .4em; box-shadow: 0 4px 14px rgba(0,0,0,.5); font-size: .85rem; line-height: 1.45; text-align: left; white-space: normal; cursor: auto; }
                 #PasswordResetPage .prInfo:hover > .prInfoPopup, #PasswordResetPage .prInfo:focus-within > .prInfoPopup, #PasswordResetPage .prInfo.open > .prInfoPopup { display: block; }
@@ -164,12 +166,21 @@
                 <div class="fieldDescription">A coloured header with your logo, a card for the message and a footer.</div>
                 <div class="pr-more">The layout wraps every email the plugin sends. Untick this to send the message as it is. A message that is a complete HTML page (with its own &lt;html&gt; tag) is never wrapped. The logo travels inside the email, so it shows even where mail apps block remote images.</div>
                 <label class="checkboxContainer" style="margin-top:1em"><input is="emby-checkbox" type="checkbox" data-key="EmailUseAccountRequestsLook" /><span>Match the Account Requests emails</span></label>
-                <div class="fieldDescription">Uses the logo and colours set in the Account Requests plugin, when it's installed.</div>
+                <div class="fieldDescription">Always uses the logo and colours set in the Account Requests plugin, when it's installed.</div>
                 <div class="pr-more">Changes made there show up here too. Without that plugin, or with this unticked, the settings below are used.</div>
+                <button is="emby-button" type="button" id="CopyLookBtn" class="raised emby-button" style="margin-top:1em"><span>Copy the format from Account Requests</span></button>
+                <div class="fieldDescription">Copies its layout, colours and logo into the settings below, so you can change them separately.</div>
+                <div class="pr-msg" id="CopyLookMsg"></div>
                 <div class="pr-grid" style="margin-top:1em">
                     <div class="inputContainer"><input is="emby-input" type="text" data-key="EmailAccentColor" label="Accent colour (buttons, links)" placeholder="#00a4dc" /></div>
                     <div class="inputContainer"><input is="emby-input" type="text" data-key="EmailHeaderColor" label="Header colour (blank = accent)" placeholder="#ffffff" /></div>
                     <div class="inputContainer"><input is="emby-input" type="text" data-key="EmailLogoUrl" label="Logo address (blank = server name)" placeholder="https://…/logo.png" /></div>
+                </div>
+                <div id="CopiedLogo" style="display:none;margin-bottom:1em">
+                    <div class="inputLabel">Copied logo</div>
+                    <img alt="Logo copied from Account Requests" style="display:block;max-height:88px;max-width:100%;margin:.3em 0 .6em" />
+                    <button is="emby-button" type="button" id="RemoveLogoBtn" class="raised emby-button"><span>Remove logo</span></button>
+                    <div class="fieldDescription">Used while the logo address above is blank.</div>
                 </div>
 
                 <h2 class="sectionTitle">Reset email</h2>
@@ -387,6 +398,17 @@
                 else if (info && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); var open = !info.classList.contains('open'); info.classList.toggle('open', open); info.setAttribute('aria-expanded', String(open)); }
             });
 
+            // Keep a popup inside the window: move it left by however much it sticks out.
+            function placeInfo(e) {
+                var info = e.target.closest && e.target.closest('.prInfo');
+                if (!info) return;
+                var popup = info.querySelector('.prInfoPopup');
+                popup.style.marginLeft = '';
+                var over = popup.getBoundingClientRect().right - (document.documentElement.clientWidth - 12);
+                if (over > 0) popup.style.marginLeft = -over + 'px';
+            }
+            ['mouseover', 'focusin', 'click'].forEach(function (n) { page.addEventListener(n, placeInfo); });
+
             var infoCount = 0;
             function infoTarget(more) {
                 var el = more.previousElementSibling;
@@ -437,6 +459,25 @@
                 box.focus();
             });
             $('CssPreview').href = ApiClient.getUrl('PasswordReset/Forgot');
+
+            function showLogo(r) {
+                $('CopiedLogo').style.display = r.src ? '' : 'none';
+                if (r.src) $('CopiedLogo').querySelector('img').src = r.src;
+            }
+            $('CopyLookBtn').addEventListener('click', function () {
+                api('POST', 'PasswordReset/Email/CopyLook').then(function (r) {
+                    Object.keys(r.settings).forEach(function (k) {
+                        var el = page.querySelector('[data-key="' + k + '"]');
+                        config[k] = r.settings[k];
+                        if (el.type === 'checkbox') el.checked = r.settings[k]; else el.value = r.settings[k];
+                    });
+                    say('CopyLookMsg', 'Copied and saved.' + (r.messageEdited ? ' Your reset message was edited, so its text was kept. Press "Use the default email" below for the matching design.' : ''), 'ok');
+                    return api('GET', 'PasswordReset/Email/Logo').then(showLogo);
+                }).catch(function (err) { return errorText(err).then(function (t) { say('CopyLookMsg', t, 'err'); }); });
+            });
+            $('RemoveLogoBtn').addEventListener('click', function () {
+                api('DELETE', 'PasswordReset/Email/Logo').then(showLogo, function (err) { return errorText(err).then(function (t) { say('CopyLookMsg', t, 'err'); }); });
+            });
 
             $('DefaultTemplateBtn').addEventListener('click', function () {
                 api('GET', 'PasswordReset/Email/Default').then(function (d) {
@@ -550,6 +591,7 @@
                     config = c;
                     fill();
                     if (!infoized) { infoize(); infoized = true; }
+                    api('GET', 'PasswordReset/Email/Logo').then(showLogo, function () { });
                     return loadUsers(false);
                 }).finally(function () { Dashboard.hideLoadingMsg(); $('SaveRow').style.display = currentTab() === 'users' ? 'none' : ''; });
             });
