@@ -124,7 +124,9 @@ public class SeerrClient
         }
 
         current["email"] = email;
-        using var post = await client.PostAsJsonAsync($"api/v1/user/{seerrUserId}/settings/main", current, ct).ConfigureAwait(false);
+        // Plain string content, so the request carries a Content-Length instead of being sent in chunks.
+        using var content = new StringContent(current.ToJsonString(), System.Text.Encoding.UTF8, "application/json");
+        using var post = await client.PostAsync($"api/v1/user/{seerrUserId}/settings/main", content, ct).ConfigureAwait(false);
         await EnsureOk(post, "saving the email", ct).ConfigureAwait(false);
     }
 

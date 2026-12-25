@@ -501,7 +501,19 @@ public class PasswordResetController : ControllerBase
     {
         try
         {
-            return Ok(new { items = await BuildSyncAsync(ct).ConfigureAwait(false) });
+            // Jellyfin serialises classes with capitalised names, but the page reads camelCase, so spell them out.
+            var items = (await BuildSyncAsync(ct).ConfigureAwait(false)).Select(i => new
+            {
+                userId = i.UserId,
+                seerrId = i.SeerrId,
+                name = i.Name,
+                seerrEmail = i.SeerrEmail,
+                newEmail = i.NewEmail,
+                action = i.Action,
+                reason = i.Reason,
+                options = i.Options.Select(o => new { email = o.Email, source = o.Source, taken = o.Taken })
+            });
+            return Ok(new { items });
         }
         catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or TaskCanceledException or JsonException)
         {
