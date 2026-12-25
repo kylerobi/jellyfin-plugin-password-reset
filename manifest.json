@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "1.1.0.0",
+        "changelog": "- Keep email addresses in sync with Seerr (off by default), and choose which address wins where they differ.\n- People can see and change their email on their profile page. A link to the new address confirms the change, and the old address can cancel it.\n- Emails have a new design that matches Account Requests, with a live preview in the settings.\n- The settings are easier to follow, and info popups are no longer covered.\n- Files with saved emails, and the settings with your mail password and Seerr key, can only be opened by Jellyfin (Linux and macOS).\n- A saved email is removed when its Jellyfin account is deleted.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/kylerobi/jellyfin-plugin-password-reset/releases/download/v1.1.0/password-reset_1.1.0.0.zip",
+        "checksum": "44bf7b98d8b5ad9b8bd43c4d7b00ab97",
+        "timestamp": "2026-12-25T04:08:52Z"
+      },
+      {
         "version": "1.0.1.0",
         "changelog": "Administrator reset links are no longer written to the server log (the option is off by default). People can add an email address only while none is on file. If administrators cannot recover through this plugin, the reset page links to the Jellyfin Forgot password.",
         "targetAbi": "12.0.0.0",
