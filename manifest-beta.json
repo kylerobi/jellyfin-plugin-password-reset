@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "1.0.1.142",
+        "changelog": "- New Seerr tab option to copy the email addresses held by Password Reset (or given to Account Requests) onto people's Seerr accounts, with a preview first.\n- In the Seerr sync preview you can now pick which address (saved here or from Account Requests) each Seerr account gets.\n- People can now see and change their email address from their profile page (a confirmation link is emailed first), and the password fields there are behind a Change password button.\n- Cleaner look for the email and password sections on the profile page.\n- The add-your-email prompt now emails a confirmation link before saving. People with different addresses on file are asked which to use, and an address already used by another account must be confirmed from its inbox.\n- An email address already used by another account is refused (people enter a different one), and anyone who hasn't confirmed their address is reminded at each sign-in until they do.\n- People waiting on an email confirmation can resend the link from the reminder popup or their profile.\n- The Forgot password, reset and confirm pages and the sign-in prompts now follow the server's Jellyfin theme (colour, rounding, blur) and load its Custom CSS; without a theme they use Jellyfin's own blue.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/kylerobi/jellyfin-plugin-password-reset/releases/download/beta-1.0.1.142/password-reset_1.0.1.142.zip",
+        "checksum": "b49ab35ea1ea07748c8ba20c59952e10",
+        "timestamp": "2026-12-25T01:31:41Z"
+      },
+      {
         "version": "1.0.0.131",
         "changelog": "- Administrator reset links are no longer written to the server log, and the option is off by default. People can add an email address only while none is on file; an administrator changes it after that.\n- If administrators can't reset through this plugin, the reset page links to Jellyfin's own Forgot password so an admin is never locked out.\n- The reset page links to Jellyfin's own Forgot password until a test email has been sent successfully, so an admin can't be locked out by broken email settings.",
         "targetAbi": "12.0.0.0",
