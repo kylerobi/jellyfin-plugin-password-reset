@@ -6,7 +6,7 @@ Replaces Jellyfin's "Forgot password" screen with a proper email reset.
 - **Choose a new password:** the link opens a page where people choose a new password. A live checklist shows your rules as they type.
 - **Your password rules:** minimum length, capital and lowercase letters, numbers, symbols, no username in the password, and a block on very common passwords. Optionally checked on every password change in Jellyfin too (profile page and Dashboard → Users).
 - **Email addresses:** Jellyfin has no email field, so the plugin looks in order at the address saved in the plugin, the one given when the person requested their account with the [Account Requests](https://github.com/kylerobi/jellyfin-plugin-account-requests) plugin, then their **Seerr / Jellyseerr** account. Addresses can also be kept in sync with Seerr.
-- **Asks for missing emails:** anyone with no address is asked to add one after they sign in. An address can be added this way only while none is on file; after that, only an administrator can change it.
+- **Asks for missing emails:** anyone with no address is asked to add one after they sign in. The address is saved once they open the link sent to it. After that, they can change it on their profile page, confirmed the same way.
 - **Dashboard page:** every user's email and where it came from, set or change addresses, send a reset link, cancel a reset. Mail server and Seerr settings can be copied from Account Requests in one click.
 
 Requires **Jellyfin 12**. No other plugins are needed.
@@ -26,6 +26,10 @@ Screenshots are from a stock Jellyfin 12.4 web client with no custom CSS.
 
 <p align="center">
   <img src="docs/screenshots/admin-password-rules.png" width="800" alt="The Password rules tab: minimum length, capital and lowercase letters, numbers, symbols, no username, common passwords, and checking the rules everywhere">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/admin-email.png" width="800" alt="The Email tab: mail server, look, reset message, and a live preview of the email">
 </p>
 
 ## Install
