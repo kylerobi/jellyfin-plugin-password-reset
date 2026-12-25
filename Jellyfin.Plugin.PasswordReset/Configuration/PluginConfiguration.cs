@@ -85,6 +85,9 @@ public class PluginConfiguration : BasePluginConfiguration
 
     // ---- SMTP ----
 
+    /// <summary>Send through the Email Hub plugin, with its mail server and look. This plugin's own are used while Email Hub isn't ready.</summary>
+    public bool UseEmailHub { get; set; }
+
     public string SmtpHost { get; set; } = string.Empty;
 
     public int SmtpPort { get; set; } = 587;

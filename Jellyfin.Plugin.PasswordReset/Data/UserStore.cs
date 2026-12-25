@@ -105,6 +105,7 @@ public class UserStore
         AdminLinkFile = Path.Combine(dir, "admin-reset-link.txt");
         EmailTestFile = Path.Combine(dir, "email-tested.txt");
         PrivateFile.RestrictAll(_path);
+        PrivateFile.Restrict(EmailTestFile);
         _items = Load().ToDictionary(x => x.UserId);
     }
 

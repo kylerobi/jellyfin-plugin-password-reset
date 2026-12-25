@@ -7,7 +7,7 @@ Replaces Jellyfin's "Forgot password" screen with a proper email reset.
 - **Your password rules:** minimum length, capital and lowercase letters, numbers, symbols, no username in the password, and a block on very common passwords. Optionally checked on every password change in Jellyfin too (profile page and Dashboard → Users).
 - **Email addresses:** Jellyfin has no email field, so the plugin looks in order at the address saved in the plugin, the one given when the person requested their account with the [Account Requests](https://github.com/kylerobi/jellyfin-plugin-account-requests) plugin, then their **Seerr / Jellyseerr** account. Addresses can also be kept in sync with Seerr.
 - **Asks for missing emails:** anyone with no address is asked to add one after they sign in. The address is saved once they open the link sent to it. After that, they can change it on their profile page, confirmed the same way.
-- **Dashboard page:** every user's email and where it came from, set or change addresses, send a reset link, cancel a reset. Mail server and Seerr settings can be copied from Account Requests in one click.
+- **Dashboard page:** every user's email and where it came from, set or change addresses, send a reset link, cancel a reset. Mail server and Seerr settings can be copied from Account Requests in one click. With the [Email Hub](https://github.com/kylerobi/jellyfin-plugin-email-hub) plugin installed, emails can go through its mail server and look instead.
 
 Requires **Jellyfin 12**. No other plugins are needed.
 

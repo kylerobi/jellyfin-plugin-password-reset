@@ -57,7 +57,16 @@ public sealed class SeerrSync : BackgroundService
                 var reached = true;
                 if (Plugin.Instance?.Configuration is { } c && IsOn(c))
                 {
-                    reached = await RunAsync(c, stoppingToken).ConfigureAwait(false);
+                    try
+                    {
+                        reached = await RunAsync(c, stoppingToken).ConfigureAwait(false);
+                    }
+                    catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
+                    {
+                        // Anything that got past here would end the timer, and .NET then shuts the whole server down.
+                        reached = false;
+                        Report("Couldn't finish: " + ex.Message);
+                    }
                 }
 
                 await _wake.WaitAsync(reached ? Every : RetryAfter, stoppingToken).ConfigureAwait(false);
