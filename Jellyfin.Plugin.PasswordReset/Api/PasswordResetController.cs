@@ -304,6 +304,38 @@ public class PasswordResetController : ControllerBase
         }
     }
 
+    /// <summary>Sends the confirmation link again for the address the person last asked to use.</summary>
+    [HttpPost("Me/Email/Resend")]
+    [Authorize]
+    public async Task<IActionResult> ResendMyEmailLink(CancellationToken ct)
+    {
+        if (CurrentUserId is not Guid id || _users.GetUserById(id) is not { } me)
+        {
+            return Unauthorized();
+        }
+
+        if (!_throttle.TryCount("emailchange:" + id, 10))
+        {
+            return StatusCode(429, new { error = "Too many attempts. Please try again in an hour." });
+        }
+
+        var pending = _store.Get(id)?.EmailChangeNew;
+        if (!EmailLookup.LooksLikeEmail(pending))
+        {
+            return BadRequest(new { error = "There's nothing waiting to be confirmed. Enter your address again." });
+        }
+
+        try
+        {
+            var sentTo = await _reset.RequestEmailChangeAsync(me, pending!, FallbackBase, ct).ConfigureAwait(false);
+            return Ok(new { ok = true, sentTo });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+
     /// <summary>The person picked one of the addresses held for them.</summary>
     [HttpPost("Me/Email/Choose")]
     [Authorize]

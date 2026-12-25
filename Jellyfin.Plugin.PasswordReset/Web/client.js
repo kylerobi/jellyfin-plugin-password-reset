@@ -226,9 +226,15 @@
             '<label><span>Confirm email</span><input type="email" id="prEmail2" name="email-confirm" autocomplete="off" inputmode="email" maxlength="254" required></label>' +
             '<div class="pr-error" id="prErr" role="alert"></div>' +
             '<button type="submit" id="prSave">Send confirmation email</button>' +
-            '</form>' + signOutLink());
+            '</form>' + (me.pendingTo ? '<p class="pr-foot"><a id="prResend">Resend the link to ' + esc(me.pendingTo) + '</a></p>' : '') + signOutLink());
         wireSignOut(el);
         var a = el.querySelector('#prEmail'), b = el.querySelector('#prEmail2'), err = el.querySelector('#prErr');
+        var resend = el.querySelector('#prResend');
+        if (resend) resend.addEventListener('click', function () {
+            err.style.color = ''; err.textContent = 'Sending…';
+            call('POST', 'Me/Email/Resend').then(function (r) { err.style.color = 'var(--pr-ok)'; err.textContent = 'Sent again to ' + r.sentTo + '. Check your inbox and spam folder.'; })
+                .catch(function (x) { err.style.color = ''; err.textContent = x.message; });
+        });
         el.querySelector('#prEmailForm').addEventListener('submit', function (e) {
             e.preventDefault();
             err.textContent = '';
@@ -377,6 +383,18 @@
             }
             var msg = mk('div', 'prMsg');
             msg.style.display = 'none';
+            if (me.pendingTo) {
+                var wait = btn('Resend link', '');
+                head.appendChild(wait);
+                msg.className = 'prMsg';
+                msg.textContent = 'Not confirmed yet: we sent a link to ' + me.pendingTo + '.';
+                msg.style.display = '';
+                wait.addEventListener('click', function () {
+                    wait.disabled = true; msg.className = 'prMsg'; msg.textContent = 'Sending…';
+                    call('POST', 'Me/Email/Resend').then(function (r) { msg.className = 'prMsg prOk'; msg.textContent = 'Sent again to ' + r.sentTo + '. Check your inbox and spam folder.'; },
+                        function (x) { msg.className = 'prMsg prErr'; msg.textContent = x.message; }).then(function () { wait.disabled = false; });
+                });
+            }
             var edit = mk('div', 'prEdit');
             edit.style.display = 'none';
             var f1 = field('New email address', 'email', 'email', 'email'), f2 = field('Confirm new email address', 'email', 'email-confirm', 'off');
