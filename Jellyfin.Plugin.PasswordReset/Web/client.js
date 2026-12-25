@@ -421,6 +421,68 @@
         }).catch(function () { /* the profile page still works without it */ });
     }
 
-    new MutationObserver(function () { if (onProfile()) enhanceProfile(); }).observe(document.documentElement, { childList: true, subtree: true });
-    window.addEventListener('hashchange', function () { setTimeout(enhanceProfile, 300); });
+    // ---------- Dashboard → Users → a user → Profile: an email box under the name, saved with the page's own Save button ----------
+    function dashboardUser() {
+        var m = /^#!?\/?dashboard\/users\/([0-9a-f-]{32,36})\/profile/i.exec(location.hash)
+            || /^#!?\/?dashboard\/users\/profile\?(?:.*&)?userId=([0-9a-f-]{32,36})/i.exec(location.hash);
+        return m ? m[1] : null;
+    }
+
+    var SOURCES = { AccountRequests: 'their account request', Seerr: 'their Seerr account' };
+
+    function enhanceUserPage() {
+        var id = S.userPageEmail ? dashboardUser() : null;
+        if (!id || !token()) return;
+        var name = document.querySelector('form.editUserProfileForm #fldUserName');
+        if (!name) return;
+        var box = document.getElementById('prUserEmail');
+        if (box && box.getAttribute('data-user') === id && name.parentNode.contains(box)) return;
+        if (box) box.remove();
+        box = mk('div', 'inputContainer', '<label class="inputLabel inputLabelUnfocused" for="prUserEmailInput">Email</label>' +
+            '<input id="prUserEmailInput" class="emby-input" type="email" autocomplete="off" maxlength="254" disabled>' +
+            '<div class="fieldDescription" role="status"></div>');
+        box.id = 'prUserEmail';
+        box.setAttribute('data-user', id);
+        name.parentNode.insertBefore(box, name.nextSibling);
+        var input = box.querySelector('input');
+        call('GET', 'Users/' + id + '/Email').then(function (r) {
+            input.value = r.email || '';
+            input.disabled = false;
+            box.prSaved = input.value;
+            box.prSource = r.email ? SOURCES[r.source] : undefined;
+            userEmailNote(box, !r.email && r.source === 'Seerr' ? 'Couldn’t reach Seerr to look for an address. One you enter here is used instead.' : box.prSource ? 'From ' + box.prSource + '. Type a different one to use that instead.' : 'Used for password reset emails.');
+        }, function (x) { userEmailNote(box, 'Couldn’t load the email address: ' + x.message, true); });
+    }
+
+    function userEmailNote(box, text, bad) {
+        var note = box.querySelector('.fieldDescription');
+        note.textContent = text;
+        note.style.color = bad ? '#ff7a7a' : '';
+        if (bad) box.scrollIntoView({ block: 'center' });
+    }
+
+    // Runs before Jellyfin's own save. The address is saved first, then the page is saved as usual, so a problem with the
+    // address keeps the page open with the reason shown.
+    document.addEventListener('submit', function (e) {
+        var form = e.target, box = document.getElementById('prUserEmail');
+        if (!box || box.prSaved === undefined || !form.contains(box)) return;
+        var input = box.querySelector('input'), value = input.value.trim();
+        if (value === box.prSaved) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (box.prSaving) return;
+        if (value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) { userEmailNote(box, 'Enter a valid email address, like name@example.com. Nothing was saved.', true); return; }
+        if (!value && box.prSource) { userEmailNote(box, 'This address comes from ' + box.prSource + ', so it can’t be cleared here. Type a different one instead. Nothing was saved.', true); return; }
+        box.prSaving = true;
+        call('POST', 'Users/' + box.getAttribute('data-user') + '/Email', { Email: value }).then(function () {
+            box.prSaved = value;
+            box.prSource = undefined;
+            userEmailNote(box, 'Used for password reset emails.');
+            box.prSaving = false;
+            if (form.isConnected) form.requestSubmit();
+        }, function (x) { box.prSaving = false; userEmailNote(box, x.message + ' Nothing was saved.', true); });
+    }, true);
+
+    new MutationObserver(function () { if (onProfile()) enhanceProfile(); else enhanceUserPage(); }).observe(document.documentElement, { childList: true, subtree: true });
+    window.addEventListener('hashchange', function () { setTimeout(enhanceProfile, 300); setTimeout(enhanceUserPage, 300); });
 })();

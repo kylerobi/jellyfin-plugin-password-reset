@@ -53,7 +53,7 @@ public class PasswordResetController : ControllerBase
     [AllowAnonymous]
     public IActionResult Client()
     {
-        var settings = JsonSerializer.Serialize(new { enabled = Config.Enabled, baseUrl = _reset.BaseUrl, cssVersion = CssVersion(Config.CustomCss) }, WebJson);
+        var settings = JsonSerializer.Serialize(new { enabled = Config.Enabled, baseUrl = _reset.BaseUrl, cssVersion = CssVersion(Config.CustomCss), userPageEmail = Config.ShowEmailOnUserPage }, WebJson);
         Response.Headers.CacheControl = "no-cache";
         return Content("window.PasswordResetSettings = " + settings + ";\n" + ReadResource("client.js"), "text/javascript; charset=utf-8");
     }
@@ -452,6 +452,20 @@ public class PasswordResetController : ControllerBase
             };
         }).ToList();
         return Ok(new { users = list, seerrError = SeerrClient.IsConfigured(c) ? _emails.SeerrError : null });
+    }
+
+    /// <summary>One user's email address and where it came from, for the box on their page in the Dashboard.</summary>
+    [HttpGet("Users/{id}/Email")]
+    [Authorize(Policy = "RequiresElevation")]
+    public async Task<IActionResult> GetEmail([FromRoute] Guid id, CancellationToken ct)
+    {
+        if (_users.GetUserById(id) is null)
+        {
+            return NotFound(new { error = "User not found." });
+        }
+
+        var found = await _emails.FindAsync(Config, id, ct).ConfigureAwait(false);
+        return Ok(new { email = found.Email, source = found.Source.ToString() });
     }
 
     [HttpPost("Users/{id}/Email")]
