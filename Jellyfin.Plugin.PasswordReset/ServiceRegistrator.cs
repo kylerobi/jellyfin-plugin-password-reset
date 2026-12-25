@@ -18,6 +18,8 @@ public class ServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<EmailLookup>();
         serviceCollection.AddSingleton<ResetService>();
         serviceCollection.AddSingleton<WebHooks>();
+        serviceCollection.AddSingleton<SeerrSync>();
+        serviceCollection.AddHostedService(p => p.GetRequiredService<SeerrSync>());
 
         // Adds the sign-in and web client hooks in front of Jellyfin's own request pipeline.
         serviceCollection.AddTransient<IStartupFilter, WebHooksStartupFilter>();

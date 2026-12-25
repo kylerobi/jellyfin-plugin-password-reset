@@ -31,6 +31,12 @@
                 #PasswordResetPage .pr-inline > .inputContainer { flex: 1 1 14em; max-width: 26em; margin: 0; }
                 #PasswordResetPage .pr-card button.raised, #PasswordResetPage .pr-card a.raised, #PasswordResetPage .pr-users button.raised { margin: 0; }
                 #PasswordResetPage .pr-actions { display: flex; flex-wrap: wrap; gap: .6em; margin-top: .9em; }
+                #PasswordResetPage .pr-source { display: flex; gap: .9em; padding: 1em 0; border-top: 1px solid rgba(128,128,128,.2); }
+                #PasswordResetPage .pr-source > div { flex: 1; min-width: 0; }
+                #PasswordResetPage .pr-source .checkboxContainer { margin-top: .7em; }
+                #PasswordResetPage .pr-source:last-child { padding-bottom: 0; }
+                #PasswordResetPage .pr-num { flex: none; width: 1.75em; height: 1.75em; border-radius: 50%; background: rgba(128,128,128,.25); display: flex; align-items: center; justify-content: center; font-size: .85em; font-weight: 600; }
+                #PasswordResetPage .pr-points { margin: .3em 0 0 2.75em !important; padding-left: 1.1em !important; }
                 #PasswordResetPage .pr-divide { margin-top: 1.3em; padding-top: 1.2em; border-top: 1px solid rgba(128,128,128,.2); }
                 #PasswordResetPage .pr-colour { position: relative; }
                 #PasswordResetPage .pr-colour input[type=color] { position: absolute; right: .45em; bottom: .5em; width: 1.9em; height: 1.6em; padding: 0; border: 0; background: none; cursor: pointer; }
@@ -42,7 +48,7 @@
                 #PasswordResetPage .pr-mail iframe { display: block; width: 100%; height: 400px; border: 0; pointer-events: none; }
                 #PasswordResetPage .pr-setup { margin: 0 0 1.2em; padding: .9em 1.2em; border: 1px solid #b58900; border-radius: 8px; background: rgba(181,137,0,.12); }
                 #PasswordResetPage .pr-setup ul { margin: .4em 0 0; padding-left: 1.2em; line-height: 1.7; }
-                #PasswordResetPage .pr-setup button { padding: 0; background: none; border: 0; color: #00a4dc; font: inherit; text-decoration: underline; cursor: pointer; }
+                #PasswordResetPage .pr-setup button, #PasswordResetPage .pr-link { padding: 0; background: none; border: 0; color: #00a4dc; font: inherit; text-decoration: underline; cursor: pointer; }
                 /* Jellyfin hides overflow here, which would stop the save bar from sticking. */
                 #PasswordResetPage > [data-role=content] { overflow: visible; }
                 #PasswordResetPage #SaveRow { position: sticky; bottom: 0; z-index: 900; display: flex; align-items: center; gap: 1em; padding: .8em 0; background: #101010; border-top: 1px solid rgba(128,128,128,.25); }
@@ -105,10 +111,10 @@
 
             <div class="pr-tabs" id="Tabs">
                 <button type="button" class="pr-on" data-tab="users"><span>Users</span></button>
+                <button type="button" data-tab="seerr"><span>Addresses</span></button>
                 <button type="button" data-tab="reset"><span>Reset</span></button>
                 <button type="button" data-tab="rules"><span>Password rules</span></button>
                 <button type="button" data-tab="email"><span>Email</span></button>
-                <button type="button" data-tab="seerr"><span>Seerr</span></button>
                 <button type="button" data-tab="look"><span>Appearance</span></button>
             </div>
 
@@ -127,6 +133,59 @@
             </div>
 
             <form id="PasswordResetForm">
+            <!-- ============ Addresses ============ -->
+            <div class="pr-tab" data-tab="seerr">
+                <section class="pr-card">
+                    <h2>Where email addresses come from</h2>
+                    <p class="pr-lead">Jellyfin has no email field, so the plugin uses the first address it finds in this order.</p>
+                    <div class="pr-source"><span class="pr-num">1</span><div>
+                        <strong>Saved in this plugin</strong>
+                        <div class="fieldDescription">Set by you on the Users tab, or by people themselves in their profile.</div>
+                        <label class="checkboxContainer"><input is="emby-checkbox" type="checkbox" data-key="RequireEmailAtLogin" /><span>Ask people with no address for one after they sign in</span></label>
+                        <div class="pr-more">Shown in the web client (and the apps built on it) to anyone the plugin has no address for, until they add one. People who can't use email reset (administrators, unless allowed above, and LDAP or SSO accounts) aren't asked. If Seerr can't be reached, nobody is asked until it can.</div>
+                    </div></div>
+                    <div class="pr-source"><span class="pr-num">2</span><div>
+                        <strong>Account Requests</strong>
+                        <div class="fieldDescription">The address people gave when they asked for an account.</div>
+                        <label class="checkboxContainer"><input is="emby-checkbox" type="checkbox" data-key="UseAccountRequestsEmail" /><span>Use addresses from Account Requests</span></label>
+                    </div></div>
+                    <div class="pr-source"><span class="pr-num">3</span><div>
+                        <strong>Seerr</strong>
+                        <div class="fieldDescription">Works with Seerr and Jellyseerr. Fill in the connection below first.</div>
+                        <label class="checkboxContainer"><input is="emby-checkbox" type="checkbox" data-key="SeerrSync" id="SeerrSync" /><span>Keep addresses in sync with Seerr</span></label>
+                        <div class="pr-more">Seerr accounts are matched by their linked Jellyfin user. An address set or changed here is written to Seerr within a few seconds. If Seerr can't be reached, it's tried again every few minutes. Only the email is changed on the Seerr account. An address changed in Seerr doesn't replace one held here, because Seerr doesn't check that it belongs to the person.</div>
+                        <ul class="fieldDescription pr-points">
+                            <li><strong>Reads:</strong> anyone with no address here uses the one on their Seerr account.</li>
+                            <li><strong>Writes:</strong> addresses set or changed here go to Seerr, and empty ones in Seerr are filled in.</li>
+                            <li>Addresses that already differ stay as they are until you choose below.</li>
+                        </ul>
+                        <div class="fieldDescription" id="SeerrReadOnly" hidden>Addresses are still read from Seerr, as set in an earlier version, but not written to it. <button type="button" class="pr-link" id="SeerrStopRead">Stop reading them</button></div>
+                        <div class="pr-msg" id="SeerrStatus"></div>
+                    </div></div>
+                </section>
+                <section class="pr-card">
+                    <h2>Seerr connection</h2>
+                    <div class="pr-grid">
+                    <div class="inputContainer"><input is="emby-input" type="text" data-key="SeerrUrl" placeholder="http://seerr:5055" label="Seerr address" /><div class="fieldDescription">As this server reaches it.</div><div class="pr-more">Use an address this Jellyfin server can reach. If both run in Docker on the same network, use the container name and port (e.g. http://seerr:5055).</div></div>
+                    <div class="inputContainer"><input is="emby-input" type="password" data-key="SeerrApiKey" autocomplete="off" label="API key" /><div class="fieldDescription">In Seerr: Settings → General.</div></div>
+                    </div>
+                    <div class="pr-actions"><button is="emby-button" type="button" id="TestSeerrBtn" class="raised emby-button"><span>Save and test</span></button></div>
+                    <div class="pr-msg" id="SeerrMsg"></div>
+                </section>
+                <section class="pr-card">
+                    <h2>Compare with Seerr</h2>
+                    <p class="pr-lead fieldDescription">Lists people whose address in Seerr is different from the one here, so you can choose which to use. Nothing changes until you press Update.</p>
+                    <div class="pr-more">Matched by the Seerr account's linked Jellyfin user. With sync on, the address you choose is kept both here and in Seerr. With it off, only Seerr is changed. Only the email is changed; the rest of each Seerr account's settings are kept. When a person has more than one address, choose which one Seerr gets. Addresses already used by another Seerr account can't be chosen.</div>
+                    <button is="emby-button" type="button" id="SyncPreviewBtn" class="raised emby-button"><span>Compare</span></button>
+                    <div class="pr-msg" id="SyncMsg"></div>
+                    <table class="pr-users" id="SyncTable" style="display:none">
+                        <thead><tr><th><input type="checkbox" id="SyncAll" checked></th><th>User</th><th>Seerr has</th><th>Use</th></tr></thead>
+                        <tbody id="SyncRows"></tbody>
+                    </table>
+                    <div class="pr-actions"><button is="emby-button" type="button" id="SyncApplyBtn" class="raised emby-button" style="display:none"><span>Update</span></button></div>
+                </section>
+            </div>
+
             <!-- ============ Reset ============ -->
             <div class="pr-tab" data-tab="reset">
                 <section class="pr-card">
@@ -163,22 +222,6 @@
                         <div class="fieldDescription" data-when="AdminMode=email">Anyone who can read their inbox could take over the account. Until a test email has been sent from the Email tab, the reset page also links to Jellyfin's own Forgot password.</div>
                         <div class="fieldDescription" data-when="AdminMode=file">No email is sent. Read the link on the server in <code>PasswordReset/admin-reset-link.txt</code>, in Jellyfin's plugin configurations folder.</div>
                         <div class="pr-more">Accounts that sign in through LDAP or SSO can never be reset here. With the private file, anyone can still ask for a link, so only choose it if you trust whoever can read the server's files. The file is readable only by the account Jellyfin runs as, and the log says that a link was written, never the link. It works once and expires like an emailed link, and administrators aren't asked to add an email address.</div>
-                    </div>
-                </section>
-                <section class="pr-card">
-                    <h2>Finding people's addresses</h2>
-                    <p class="pr-lead">Jellyfin has no email field, so the plugin looks in these places. You can also set them on the Users tab.</p>
-                    <div class="pr-opt">
-                        <label class="checkboxContainer"><input is="emby-checkbox" type="checkbox" data-key="RequireEmailAtLogin" /><span>Ask people with no address for one after they sign in</span></label>
-                        <div class="pr-more">Shown in the web client (and the apps built on it) to anyone the plugin has no address for, until they add one. People who can't use email reset (administrators, unless allowed above, and LDAP or SSO accounts) aren't asked. If Seerr can't be reached, nobody is asked until it can.</div>
-                    </div>
-                    <div class="pr-opt">
-                        <label class="checkboxContainer"><input is="emby-checkbox" type="checkbox" data-key="UseAccountRequestsEmail" /><span>Get it from their Account Requests sign-up</span></label>
-                    </div>
-                    <div class="pr-opt">
-                        <label class="checkboxContainer"><input is="emby-checkbox" type="checkbox" data-key="UseSeerrEmail" /><span>Get it from their Seerr account</span></label>
-                        <div class="fieldDescription">Only reads from Seerr. Connect it, or send addresses to it, on the Seerr tab.</div>
-                        <div class="pr-more">Used for anyone with no address saved here or from Account Requests. Seerr accounts are matched to Jellyfin users by their linked Jellyfin account. Seerr fills in a username when there's no real email, so only real-looking addresses are used.</div>
                     </div>
                 </section>
             </div>
@@ -320,32 +363,6 @@
                 </section>
             </div>
 
-            <!-- ============ Seerr ============ -->
-            <div class="pr-tab" data-tab="seerr">
-                <section class="pr-card">
-                    <h2>Connection</h2>
-                    <p class="pr-lead">Works with Seerr and Jellyseerr.</p>
-                    <div class="pr-grid">
-                    <div class="inputContainer"><input is="emby-input" type="text" data-key="SeerrUrl" placeholder="http://seerr:5055" label="Seerr address" /><div class="fieldDescription">As this server reaches it.</div><div class="pr-more">Use an address this Jellyfin server can reach. If both run in Docker on the same network, use the container name and port (e.g. http://seerr:5055).</div></div>
-                    <div class="inputContainer"><input is="emby-input" type="password" data-key="SeerrApiKey" autocomplete="off" label="API key" /><div class="fieldDescription">In Seerr: Settings → General.</div></div>
-                    </div>
-                    <div class="pr-actions"><button is="emby-button" type="button" id="TestSeerrBtn" class="raised emby-button"><span>Save and test</span></button></div>
-                    <div class="pr-msg" id="SeerrMsg"></div>
-                </section>
-                <section class="pr-card">
-                    <h2>Send addresses to Seerr</h2>
-                    <p class="pr-lead fieldDescription">Puts the addresses held here on people's Seerr accounts, so both match. Nothing changes until you've seen the list.</p>
-                    <div class="pr-more">Matched by the Seerr account's linked Jellyfin user. Press Preview first: nothing changes until you tick people and press Update Seerr. Only the email is changed; the rest of each Seerr account's settings are kept. When a person has more than one address, choose which one Seerr gets. Addresses already used by another Seerr account can't be chosen.</div>
-                    <button is="emby-button" type="button" id="SyncPreviewBtn" class="raised emby-button"><span>Preview changes</span></button>
-                    <div class="pr-msg" id="SyncMsg"></div>
-                    <table class="pr-users" id="SyncTable" style="display:none">
-                        <thead><tr><th><input type="checkbox" id="SyncAll" checked></th><th>User</th><th>Seerr has</th><th>Set Seerr to</th></tr></thead>
-                        <tbody id="SyncRows"></tbody>
-                    </table>
-                    <div class="pr-actions"><button is="emby-button" type="button" id="SyncApplyBtn" class="raised emby-button" style="display:none"><span>Update Seerr</span></button></div>
-                </section>
-            </div>
-
             <!-- ============ Appearance ============ -->
             <div class="pr-tab" data-tab="look">
                 <section class="pr-card">
@@ -461,6 +478,7 @@
                     $('SaveRow').style.display = t === 'users' ? 'none' : '';
                     if (t === 'users') loadUsers(false);
                     if (t === 'email') preview();
+                    if (t === 'seerr') loadStatus();
                 });
             });
 
@@ -634,6 +652,27 @@
                 if (go) page.querySelector('#Tabs button[data-tab="' + go + '"]').click();
             });
 
+            // How the automatic sync is doing, from the saved settings.
+            function loadStatus() {
+                $('SeerrReadOnly').hidden = !config || !config.UseSeerrEmail || $('SeerrSync').checked;
+                if (!config || !config.SeerrSync || !$('SeerrSync').checked) { say('SeerrStatus', ''); return; }
+                if (!config.SeerrUrl || !config.SeerrApiKey) { say('SeerrStatus', 'Not syncing yet: fill in the connection below.', 'err'); return; }
+                api('GET', 'PasswordReset/Seerr/Status').then(function (r) {
+                    var waiting = r.waiting ? ' ' + r.waiting + ' change' + (r.waiting === 1 ? ' is' : 's are') + ' waiting and will be tried again.' : '';
+                    if (r.error) say('SeerrStatus', r.error + waiting, 'err');
+                    else say('SeerrStatus', r.lastSyncUtc ? 'Sync is working. Last checked ' + new Date(r.lastSyncUtc).toLocaleString() + '.' : 'Syncing…', 'ok');
+                }, function () { say('SeerrStatus', ''); });
+            }
+            $('SeerrSync').addEventListener('change', function () {
+                config.UseSeerrEmail = $('SeerrSync').checked;
+                loadStatus();
+            });
+            $('SeerrStopRead').addEventListener('click', function () {
+                config.UseSeerrEmail = false;
+                loadStatus();
+                setDirty(true);
+            });
+
             var previewTimer = null, previewCount = 0;
             function preview() {
                 clearTimeout(previewTimer);
@@ -736,6 +775,7 @@
                 showColours();
                 showSetup();
                 setDirty(false);
+                loadStatus();
                 preview();
             }
 
@@ -752,7 +792,7 @@
 
             function save() {
                 collect(config);
-                return ApiClient.updatePluginConfiguration(pluginId, config).then(function (r) { setDirty(false); showSetup(); return r; });
+                return ApiClient.updatePluginConfiguration(pluginId, config).then(function (r) { setDirty(false); showSetup(); loadStatus(); setTimeout(loadStatus, 2500); return r; });
             }
 
             $('PasswordResetForm').addEventListener('submit', function (e) {
@@ -771,10 +811,11 @@
             function syncPreview() {
                 say('SyncMsg', 'Loading…');
                 return save().then(function () { return api('GET', 'PasswordReset/Seerr/Sync'); }).then(function (r) {
-                    var items = r.items || [], n = 0;
+                    var items = r.items || [], n = 0, stuck = 0;
                     $('SyncRows').innerHTML = items.map(function (i) {
                         var can = i.action === 'update', changeable = i.action !== 'same' && (i.options || []).some(function (o) { return !o.taken; });
                         if (can) n++;
+                        else if (i.action === 'conflict') stuck++;
                         var pick;
                         if (i.action === 'same') pick = '<span class="fieldDescription">Already the same</span>';
                         else {
@@ -786,8 +827,8 @@
                         return '<tr data-id="' + esc(i.userId) + '"><td>' + (changeable ? '<input type="checkbox" class="pr-sync-pick"' + (can ? ' checked' : '') + '>' : '') + '</td><td>' + esc(i.name) + '</td><td>' + esc(i.seerrEmail || '(none)') + '</td><td>' + pick + '</td></tr>';
                     }).join('');
                     $('SyncTable').style.display = items.length ? '' : 'none';
-                    $('SyncApplyBtn').style.display = n ? '' : 'none';
-                    say('SyncMsg', n ? n + ' Seerr account' + (n === 1 ? '' : 's') + ' would change. Pick the address for each person (when more than one is held), untick anyone you want to leave, then press Update Seerr.' : (items.length ? 'Seerr already has the same addresses.' : 'No Seerr account linked to a Jellyfin user has an address saved here.'), n ? 'ok' : '');
+                    $('SyncApplyBtn').style.display = page.querySelector('.pr-sync-pick') ? '' : 'none';
+                    say('SyncMsg', n ? n + (n === 1 ? ' person has' : ' people have') + ' a different address in Seerr. Choose which to use, untick anyone you want to leave, then press Update.' + (stuck ? ' ' + stuck + ' can\'t be used because another Seerr account has it.' : '') : (stuck ? stuck + (stuck === 1 ? ' person\'s address is' : ' people\'s addresses are') + ' already used by another Seerr account. Change it on the Users tab, or in Seerr.' : items.length ? 'Everyone has the same address in Seerr.' : 'No Seerr account linked to a Jellyfin user has an address saved here.'), n ? 'ok' : '');
                 }, function (err) { return errorText(err).then(function (t) { say('SyncMsg', t, 'err'); }); });
             }
             $('SyncPreviewBtn').addEventListener('click', syncPreview);
@@ -797,7 +838,7 @@
                 if (!ids.length) { say('SyncMsg', 'Tick at least one person.', 'err'); return; }
                 say('SyncMsg', 'Updating…');
                 api('POST', 'PasswordReset/Seerr/Sync', { Choices: ids }).then(function (r) {
-                    return syncPreview().then(function () { say('SyncMsg', 'Updated ' + r.updated + ' Seerr account' + (r.updated === 1 ? '' : 's') + (r.failed ? ', ' + r.failed + ' failed (see the server log or try again).' : '.'), r.failed ? 'err' : 'ok'); });
+                    return syncPreview().then(function () { say('SyncMsg', 'Updated ' + r.updated + (r.updated === 1 ? ' person' : ' people') + (r.failed ? ', ' + r.failed + ' failed (see the server log or try again).' : '.'), r.failed ? 'err' : 'ok'); });
                 }, function (err) { return errorText(err).then(function (t) { say('SyncMsg', t, 'err'); }); });
             });
 
@@ -825,7 +866,6 @@
                         n++;
                     });
                     if (n) setDirty(true);
-                    if (r.SeerrUrl && r.SeerrApiKey) page.querySelector('[data-key="UseSeerrEmail"]').checked = true;
                     say('ImportMsg', n ? 'Copied ' + n + ' settings. Check them, then press Save.' : 'Account Requests has no mail server or Seerr settings yet.', n ? 'ok' : 'err');
                 }, function (err) { return errorText(err).then(function (t) { say('ImportMsg', t, 'err'); }); });
             });

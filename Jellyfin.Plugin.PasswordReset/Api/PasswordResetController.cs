@@ -22,16 +22,18 @@ public class PasswordResetController : ControllerBase
     private readonly UserStore _store;
     private readonly Throttle _throttle;
     private readonly SeerrClient _seerr;
+    private readonly SeerrSync _sync;
     private readonly Mailer _mailer;
     private readonly IUserManager _users;
 
-    public PasswordResetController(ResetService reset, EmailLookup emails, UserStore store, Throttle throttle, SeerrClient seerr, Mailer mailer, IUserManager users)
+    public PasswordResetController(ResetService reset, EmailLookup emails, UserStore store, Throttle throttle, SeerrClient seerr, SeerrSync sync, Mailer mailer, IUserManager users)
     {
         _reset = reset;
         _emails = emails;
         _store = store;
         _throttle = throttle;
         _seerr = seerr;
+        _sync = sync;
         _mailer = mailer;
         _users = users;
     }
@@ -469,8 +471,7 @@ public class PasswordResetController : ControllerBase
 
         _store.Update(id, r =>
         {
-            r.Email = email.Length == 0 ? null : email;
-            r.EmailUpdatedUtc = DateTime.UtcNow;
+            r.SetEmail(email.Length == 0 ? null : email);
             r.ClearEmailChange();
             r.EmailCancels.Clear();
         });
@@ -551,6 +552,11 @@ public class PasswordResetController : ControllerBase
         }
     }
 
+    /// <summary>How the automatic Seerr sync is doing.</summary>
+    [HttpGet("Seerr/Status")]
+    [Authorize(Policy = "RequiresElevation")]
+    public IActionResult SeerrStatus() => Ok(new { lastSyncUtc = _sync.LastSyncUtc, error = _sync.Error, waiting = _sync.Waiting });
+
     /// <summary>Writes this plugin's address to Seerr for the chosen Jellyfin users (or every user that would change).</summary>
     [HttpPost("Seerr/Sync")]
     [Authorize(Policy = "RequiresElevation")]
@@ -566,7 +572,8 @@ public class PasswordResetController : ControllerBase
             {
                 // Only an address held for this person, and not used by another Seerr account, can be written.
                 var chosen = item.Options.FirstOrDefault(o => string.Equals(o.Email, choices[item.UserId], StringComparison.OrdinalIgnoreCase));
-                if (chosen is null || chosen.Taken || string.Equals(chosen.Email, item.SeerrEmail.Trim(), StringComparison.OrdinalIgnoreCase))
+                var seerrHasIt = chosen is not null && string.Equals(chosen.Email, item.SeerrEmail.Trim(), StringComparison.OrdinalIgnoreCase);
+                if (chosen is null || chosen.Taken || (seerrHasIt && !Config.SeerrSync))
                 {
                     results.Add(new { userId = item.UserId, ok = false, error = "That address can't be used." });
                     continue;
@@ -574,7 +581,22 @@ public class PasswordResetController : ControllerBase
 
                 try
                 {
-                    await _seerr.SetEmailAsync(Config, item.SeerrId, chosen.Email, ct).ConfigureAwait(false);
+                    if (!seerrHasIt)
+                    {
+                        await _seerr.SetEmailAsync(Config, item.SeerrId, chosen.Email, ct).ConfigureAwait(false);
+                    }
+
+                    if (Config.SeerrSync)
+                    {
+                        // Both sides keep the chosen address.
+                        _store.Update(item.UserId, r =>
+                        {
+                            r.SetEmail(chosen.Email);
+                            r.SeerrPending = false;
+                            r.ClearEmailChange();
+                        });
+                    }
+
                     updated++;
                     results.Add(new { userId = item.UserId, ok = true });
                 }
@@ -621,8 +643,14 @@ public class PasswordResetController : ControllerBase
                 Source = f.Source.ToString(),
                 Taken = taken.TryGetValue(f.Email!, out var other) && other != s.JellyfinUserId
             }).ToList();
-            var same = options.Any(o => string.Equals(o.Email, s.Email.Trim(), StringComparison.OrdinalIgnoreCase));
-            var usable = options.FirstOrDefault(o => !o.Taken);
+            if (c.SeerrSync && EmailLookup.LooksLikeEmail(s.Email) && !options.Any(o => string.Equals(o.Email, s.Email.Trim(), StringComparison.OrdinalIgnoreCase)))
+            {
+                options.Add(new SyncOption { Email = s.Email.Trim(), Source = nameof(EmailSource.Seerr) });
+            }
+
+            // With sync on, the address in use here has to match. Otherwise any address held for the person will do.
+            var same = options.Take(c.SeerrSync ? 1 : options.Count).Any(o => string.Equals(o.Email, s.Email.Trim(), StringComparison.OrdinalIgnoreCase));
+            var usable = options.FirstOrDefault(o => !o.Taken && o.Source != nameof(EmailSource.Seerr));
             items.Add(new SyncItem
             {
                 UserId = s.JellyfinUserId,

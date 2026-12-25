@@ -45,7 +45,16 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Use the email address from the Account Requests plugin's sign-up, when it's installed.</summary>
     public bool UseAccountRequestsEmail { get; set; } = true;
 
-    /// <summary>Use the email address on the person's Seerr account.</summary>
+    /// <summary>
+    /// Keep email addresses the same here and in Seerr: read a person's address from Seerr when none is held here, and write
+    /// addresses changed here to Seerr.
+    /// </summary>
+    public bool SeerrSync { get; set; }
+
+    /// <summary>
+    /// Only read addresses from Seerr. This was the setting before <see cref="SeerrSync"/>, and still works for people who had
+    /// it on, so an update never starts writing to Seerr by itself.
+    /// </summary>
     public bool UseSeerrEmail { get; set; }
 
     public string SeerrUrl { get; set; } = string.Empty;

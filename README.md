@@ -5,7 +5,7 @@ Replaces Jellyfin's "Forgot password" screen with a proper email reset.
 - **Forgot password** on the sign-in page opens a reset page. People enter their username or email address and get a **single-use reset link** by email (it works for 30 minutes by default). The page never says whether an account exists.
 - **Choose a new password:** the link opens a page where people choose a new password. A live checklist shows your rules as they type.
 - **Your password rules:** minimum length, capital and lowercase letters, numbers, symbols, no username in the password, and a block on very common passwords. Optionally checked on every password change in Jellyfin too (profile page and Dashboard → Users).
-- **Email addresses:** Jellyfin has no email field, so the plugin looks in order at the address saved in the plugin, the one given when the person requested their account with the [Account Requests](https://github.com/kylerobi/jellyfin-plugin-account-requests) plugin, then their **Seerr / Jellyseerr** account.
+- **Email addresses:** Jellyfin has no email field, so the plugin looks in order at the address saved in the plugin, the one given when the person requested their account with the [Account Requests](https://github.com/kylerobi/jellyfin-plugin-account-requests) plugin, then their **Seerr / Jellyseerr** account. Addresses can also be kept in sync with Seerr.
 - **Asks for missing emails:** anyone with no address is asked to add one after they sign in. An address can be added this way only while none is on file; after that, only an administrator can change it.
 - **Dashboard page:** every user's email and where it came from, set or change addresses, send a reset link, cancel a reset. Mail server and Seerr settings can be copied from Account Requests in one click.
 
@@ -34,7 +34,7 @@ Screenshots are from a stock Jellyfin 12.4 web client with no custom CSS.
    - Name: `KyleRobi`
    - URL: `https://raw.githubusercontent.com/kylerobi/jellyfin-plugin-repo/main/manifest.json`
 2. Install **Password Reset** from the catalog and restart Jellyfin.
-3. Open **Dashboard → Password Reset**, fill in the **Email** tab (and **Seerr** if you use it), send a test email, then press **Save**.
+3. Open **Dashboard → Password Reset**, fill in the **Email** tab (and **Addresses** if you use Seerr), send a test email, then press **Save**.
 
 ## How it works
 
@@ -61,9 +61,13 @@ On each person's own profile page in the web client, the plugin shows their emai
 
 ### Seerr
 
-Enter Seerr's address as Jellyfin reaches it (for example `http://seerr:5055` on the same Docker network) and its API key (Seerr → Settings → General). Seerr fills in the username as the email for imported Jellyfin users, so only real addresses are used.
+Enter Seerr's address as Jellyfin reaches it (for example `http://seerr:5055` on the same Docker network) and its API key (Seerr → Settings → General) on the **Addresses** tab, then tick **Keep addresses in sync with Seerr**. It's off by default. When on:
 
-To make Seerr's addresses match the ones held here, open the Seerr tab and press **Preview changes**. It lists each Seerr account (matched by its linked Jellyfin user) whose email differs from the address saved in this plugin or given to Account Requests. Tick the people to change and press **Update Seerr**. Only the email is changed, and nothing is written until you press Update Seerr.
+- **Reads:** people with no address in this plugin or Account Requests use the one on their Seerr account. Seerr fills in the username as the email for imported Jellyfin users, so only real addresses are used.
+- **Writes:** an address set or changed in this plugin is written to the person's Seerr account, and Seerr accounts with no real address are filled in. Only the email is changed. If Seerr can't be reached, it's tried again.
+- An address changed in Seerr doesn't replace one held here, because Seerr doesn't check that it belongs to the person.
+
+Addresses that already differ are left alone. Press **Compare** to list them, choose which address each person should have, and press **Update**. Compare also works with sync off; it then only changes Seerr.
 
 ### Appearance
 

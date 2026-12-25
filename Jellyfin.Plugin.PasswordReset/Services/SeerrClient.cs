@@ -21,8 +21,8 @@ public class SeerrClient
     public static bool HasCredentials(PluginConfiguration c) =>
         !string.IsNullOrWhiteSpace(c.SeerrUrl) && !string.IsNullOrWhiteSpace(c.SeerrApiKey);
 
-    public static bool IsConfigured(PluginConfiguration c) =>
-        c.UseSeerrEmail && !string.IsNullOrWhiteSpace(c.SeerrUrl) && !string.IsNullOrWhiteSpace(c.SeerrApiKey);
+    /// <summary>True when people's addresses are read from Seerr.</summary>
+    public static bool IsConfigured(PluginConfiguration c) => (c.SeerrSync || c.UseSeerrEmail) && HasCredentials(c);
 
     /// <summary>Checks the address and key. Returns the Seerr version or throws with a readable reason.</summary>
     public async Task<string> TestAsync(PluginConfiguration config, CancellationToken ct)

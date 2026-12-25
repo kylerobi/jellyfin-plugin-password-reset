@@ -14,6 +14,17 @@ public class UserRecord
 
     public DateTime? EmailUpdatedUtc { get; set; }
 
+    /// <summary>The address changed here and hasn't been written to Seerr yet. Only set while Seerr sync is on.</summary>
+    public bool SeerrPending { get; set; }
+
+    /// <summary>Sets (or clears) the address, and marks it to be written to Seerr if that's on.</summary>
+    public void SetEmail(string? email)
+    {
+        Email = email;
+        EmailUpdatedUtc = DateTime.UtcNow;
+        SeerrPending = email is not null && Plugin.Instance?.Configuration.SeerrSync == true;
+    }
+
     /// <summary>SHA-256 of the reset link's token while it's waiting to be used.</summary>
     public string? TokenHash { get; set; }
 
@@ -96,6 +107,9 @@ public class UserStore
         _items = Load().ToDictionary(x => x.UserId);
     }
 
+    /// <summary>Raised after someone's saved address changes.</summary>
+    public event Action? EmailChanged;
+
     /// <summary>Holds a fingerprint of the mail settings a test email last succeeded with.</summary>
     public string EmailTestFile { get; }
 
@@ -124,6 +138,8 @@ public class UserStore
     /// <summary>Changes one user's record under the lock and saves it.</summary>
     public UserRecord Update(Guid userId, Action<UserRecord> change)
     {
+        UserRecord result;
+        bool changed;
         lock (_lock)
         {
             if (!_items.TryGetValue(userId, out var r))
@@ -132,10 +148,19 @@ public class UserStore
                 _items[userId] = r;
             }
 
+            var before = r.Email;
             change(r);
             Save();
-            return Clone(r);
+            changed = before != r.Email;
+            result = Clone(r);
         }
+
+        if (changed)
+        {
+            EmailChanged?.Invoke();
+        }
+
+        return result;
     }
 
     public void Remove(Guid userId)

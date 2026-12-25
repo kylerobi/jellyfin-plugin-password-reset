@@ -456,8 +456,7 @@ public class ResetService
 
         _store.Update(user.Id, r =>
         {
-            r.Email = email;
-            r.EmailUpdatedUtc = DateTime.UtcNow;
+            r.SetEmail(email);
             r.ClearEmailChange();
         });
     }
@@ -567,8 +566,7 @@ public class ResetService
             if (Matches(r))
             {
                 email = r.EmailChangeNew;
-                r.Email = email;
-                r.EmailUpdatedUtc = DateTime.UtcNow;
+                r.SetEmail(email);
                 r.ClearEmailChange();
             }
         });
@@ -609,8 +607,7 @@ public class ResetService
             }
 
             kept = r.EmailCancels[i].Address;
-            r.Email = kept;
-            r.EmailUpdatedUtc = DateTime.UtcNow;
+            r.SetEmail(kept);
             r.ClearEmailChange();
 
             // Later links belong to changes made after this one, which are undone with it. A reset link may have gone to the
