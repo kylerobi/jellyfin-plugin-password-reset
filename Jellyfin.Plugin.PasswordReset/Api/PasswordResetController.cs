@@ -80,22 +80,49 @@ public class PasswordResetController : ControllerBase
     [HttpGet("ConfirmEmail")]
     [AllowAnonymous]
     [Produces(MediaTypeNames.Text.Html)]
-    public IActionResult ConfirmEmailPage() => Page("confirmemail.html", new { serverName = _reset.ServerName });
+    public IActionResult ConfirmEmailPage() => Page("confirmemail.html", new { serverName = _reset.ServerName, action = "confirm" });
 
-    [HttpPost("ConfirmEmail/Complete")]
+    /// <summary>The page the "cancel the change" link opens, sent to the previous address.</summary>
+    [HttpGet("CancelEmail")]
+    [AllowAnonymous]
+    [Produces(MediaTypeNames.Text.Html)]
+    public IActionResult CancelEmailPage() => Page("confirmemail.html", new { serverName = _reset.ServerName, action = "cancel" });
+
+    [HttpPost("CancelEmail/Complete")]
     [AllowAnonymous]
     [Consumes(MediaTypeNames.Application.Json)]
-    public IActionResult ConfirmEmail([FromBody] TokenBody body)
+    public IActionResult CancelEmail([FromBody] TokenBody body)
     {
         if (!_throttle.TryCount("link:" + Address, 60))
         {
             return StatusCode(429, new { error = "Too many attempts from your network. Please try again in an hour." });
         }
 
-        var email = _reset.ConfirmEmailChange(body.Token);
-        return email is null
-            ? BadRequest(new { error = "This link has expired or was already used. Ask for a new one from your profile.", expired = true })
-            : Ok(new { ok = true, email });
+        return _reset.CancelEmailChange(body.Token) is { } email
+            ? Ok(new { ok = true, email })
+            : BadRequest(new { error = "This link has expired or was already used.", expired = true });
+    }
+
+    [HttpPost("ConfirmEmail/Complete")]
+    [AllowAnonymous]
+    [Consumes(MediaTypeNames.Application.Json)]
+    public async Task<IActionResult> ConfirmEmail([FromBody] TokenBody body, CancellationToken ct)
+    {
+        if (!_throttle.TryCount("link:" + Address, 60))
+        {
+            return StatusCode(429, new { error = "Too many attempts from your network. Please try again in an hour." });
+        }
+
+        try
+        {
+            return await _reset.ConfirmEmailChangeAsync(body.Token, ct).ConfigureAwait(false) is { } email
+                ? Ok(new { ok = true, email })
+                : BadRequest(new { error = "This link has expired or was already used. Ask for a new one from your profile.", expired = true });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
     }
 
     /// <summary>Whether a reset link is still good, and whose it is.</summary>
@@ -239,7 +266,7 @@ public class PasswordResetController : ControllerBase
             mustChangePassword = record?.MustChangePassword == true,
             email,
             emailChoices,
-            pendingTo = record?.EmailChangeHash is not null && record.EmailChangeExpiresUtc > DateTime.UtcNow && record.EmailChangeNew is not null ? ResetService.Mask(record.EmailChangeNew) : null,
+            pendingTo = record?.EmailChangePending() == true ? ResetService.Mask(record.EmailChangeNew!) : null,
             canChangeEmail,
             needsEmail,
             rules = PasswordRules.Describe(c)
@@ -295,8 +322,8 @@ public class PasswordResetController : ControllerBase
         // The address is only saved once the person opens the link emailed to it, which proves it's theirs.
         try
         {
-            var sentTo = await _reset.RequestEmailChangeAsync(me, email, FallbackBase, ct).ConfigureAwait(false);
-            return Ok(new { ok = true, pending = true, sentTo });
+            var (sentTo, notified) = await _reset.RequestEmailChangeAsync(me, email, FallbackBase, ct).ConfigureAwait(false);
+            return Ok(new { ok = true, pending = true, sentTo, notified });
         }
         catch (InvalidOperationException ex)
         {
@@ -319,7 +346,8 @@ public class PasswordResetController : ControllerBase
             return StatusCode(429, new { error = "Too many attempts. Please try again in an hour." });
         }
 
-        var pending = _store.Get(id)?.EmailChangeNew;
+        var record = _store.Get(id);
+        var pending = record?.EmailChangePending() == true ? record.EmailChangeNew : null;
         if (!EmailLookup.LooksLikeEmail(pending))
         {
             return BadRequest(new { error = "There's nothing waiting to be confirmed. Enter your address again." });
@@ -327,8 +355,8 @@ public class PasswordResetController : ControllerBase
 
         try
         {
-            var sentTo = await _reset.RequestEmailChangeAsync(me, pending!, FallbackBase, ct).ConfigureAwait(false);
-            return Ok(new { ok = true, sentTo });
+            var (sentTo, notified) = await _reset.RequestEmailChangeAsync(me, pending!, FallbackBase, ct).ConfigureAwait(false);
+            return Ok(new { ok = true, sentTo, notified });
         }
         catch (InvalidOperationException ex)
         {
@@ -379,8 +407,8 @@ public class PasswordResetController : ControllerBase
 
         try
         {
-            var sentTo = await _reset.RequestEmailChangeAsync(me, body.Email ?? string.Empty, FallbackBase, ct).ConfigureAwait(false);
-            return Ok(new { ok = true, sentTo });
+            var (sentTo, notified) = await _reset.RequestEmailChangeAsync(me, body.Email ?? string.Empty, FallbackBase, ct).ConfigureAwait(false);
+            return Ok(new { ok = true, sentTo, notified });
         }
         catch (InvalidOperationException ex)
         {
@@ -443,6 +471,8 @@ public class PasswordResetController : ControllerBase
         {
             r.Email = email.Length == 0 ? null : email;
             r.EmailUpdatedUtc = DateTime.UtcNow;
+            r.ClearEmailChange();
+            r.EmailCancels.Clear();
         });
         return Ok(new { ok = true });
     }
@@ -620,7 +650,7 @@ public class PasswordResetController : ControllerBase
 
         try
         {
-            await _mailer.SendAsync(Config, body.To.Trim(), "Test email from Jellyfin Password Reset", "<p>Email from the Password Reset plugin works.</p>", ct).ConfigureAwait(false);
+            await _mailer.SendAsync(Config, body.To.Trim(), "Test email from Jellyfin Password Reset", "<h1 style=\"margin:0 0 8px;font-size:26px;line-height:1.25;color:#111\">It works!</h1><p style=\"margin:0;color:#555\">Email from the Password Reset plugin is set up.</p>", _reset.ServerName, ct).ConfigureAwait(false);
             EmailHealth.MarkWorking(_store, Config);
             return Ok(new { message = "Sent. Check that inbox (and its spam folder)." });
         }
@@ -649,12 +679,13 @@ public class PasswordResetController : ControllerBase
             ["resetUrl"] = publicBase + "/PasswordReset/Reset#sample-link-from-a-test-email",
             ["minutes"] = ResetService.LinkMinutes(c).ToString(System.Globalization.CultureInfo.InvariantCulture),
             ["serverName"] = _reset.ServerName,
-            ["loginUrl"] = publicBase + "/web/#/login"
+            ["loginUrl"] = publicBase + "/web/#/login",
+            ["accentColor"] = _mailer.Accent(c)
         };
 
         try
         {
-            await _mailer.SendAsync(c, body.To.Trim(), "[Test] " + Mailer.Fill(c.ResetSubject, values, false), Mailer.Fill(c.ResetBody, values, true), ct).ConfigureAwait(false);
+            await _mailer.SendAsync(c, body.To.Trim(), "[Test] " + Mailer.Fill(c.ResetSubject, values, false), Mailer.Fill(c.ResetBody, values, true), _reset.ServerName, ct).ConfigureAwait(false);
             EmailHealth.MarkWorking(_store, c);
             return Ok(new { message = "Sent a sample reset email. Its link opens the reset page, which will say the link doesn't work, since it's only a sample." });
         }

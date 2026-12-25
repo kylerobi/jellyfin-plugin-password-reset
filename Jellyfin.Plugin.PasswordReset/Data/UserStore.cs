@@ -37,7 +37,7 @@ public class UserRecord
 
     public DateTime? PasswordChangedUtc { get; set; }
 
-    /// <summary>SHA-256 of the token in the confirmation link for a requested email change.</summary>
+    /// <summary>SHA-256 of the token in the link sent to the new address. Cleared once that link is opened.</summary>
     public string? EmailChangeHash { get; set; }
 
     /// <summary>The address the person asked to switch to, applied once the link is opened.</summary>
@@ -46,6 +46,32 @@ public class UserRecord
     public DateTime? EmailChangeSentUtc { get; set; }
 
     public DateTime? EmailChangeExpiresUtc { get; set; }
+
+    /// <summary>Whether an email change is still waiting for its link to be opened.</summary>
+    public bool EmailChangePending() =>
+        EmailChangeNew is not null && EmailChangeExpiresUtc > DateTime.UtcNow && EmailChangeHash is not null;
+
+    /// <summary>Cancel links sent to earlier addresses, oldest first. Each can still undo the change it was sent about.</summary>
+    public List<EmailCancel> EmailCancels { get; set; } = new();
+
+    public void ClearEmailChange()
+    {
+        EmailChangeHash = null;
+        EmailChangeNew = null;
+        EmailChangeExpiresUtc = null;
+    }
+}
+
+/// <summary>A cancel link sent to an address when a change away from it was asked for.</summary>
+public class EmailCancel
+{
+    /// <summary>SHA-256 of the link's token.</summary>
+    public string Hash { get; set; } = string.Empty;
+
+    /// <summary>The address the link was sent to, put back if the change already went through.</summary>
+    public string Address { get; set; } = string.Empty;
+
+    public DateTime ExpiresUtc { get; set; }
 }
 
 /// <summary>Keeps the user records in users.json in the plugin's data folder.</summary>

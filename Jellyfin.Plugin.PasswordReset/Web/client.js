@@ -387,7 +387,7 @@
                 var wait = btn('Resend link', '');
                 head.appendChild(wait);
                 msg.className = 'prMsg';
-                msg.textContent = 'Not confirmed yet: we sent a link to ' + me.pendingTo + '.';
+                msg.textContent = 'Not confirmed yet: open the link we sent to ' + me.pendingTo + '.';
                 msg.style.display = '';
                 wait.addEventListener('click', function () {
                     wait.disabled = true; msg.className = 'prMsg'; msg.textContent = 'Sending…';
@@ -413,7 +413,7 @@
                 send.disabled = true; say('Sending…');
                 call('POST', 'Me/Email/Change', { Email: a, Confirm: b }).then(function (r) {
                     reset();
-                    say('We sent a confirmation link to ' + r.sentTo + '. Open it to finish. Your address stays the same until you do.', 'prOk');
+                    say('We sent a confirmation link to ' + r.sentTo + '. Open it to finish. Your address stays the same until you do.' + (r.notified ? ' We also let ' + r.notified + ' know.' : ''), 'prOk');
                 }, function (err) { say(err.message, 'prErr'); }).then(function () { send.disabled = false; });
             });
             card.appendChild(head); card.appendChild(msg); card.appendChild(edit);

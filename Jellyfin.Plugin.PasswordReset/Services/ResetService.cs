@@ -220,12 +220,13 @@ public class ResetService
             ["resetUrl"] = resetUrl,
             ["minutes"] = minutes.ToString(System.Globalization.CultureInfo.InvariantCulture),
             ["serverName"] = ServerName,
-            ["loginUrl"] = PublicBase(c, fallbackBase) + "/web/#/login"
+            ["loginUrl"] = PublicBase(c, fallbackBase) + "/web/#/login",
+            ["accentColor"] = _mailer.Accent(c)
         };
 
         try
         {
-            await _mailer.SendAsync(c, found.Email, Mailer.Fill(c.ResetSubject, values, false), Mailer.Fill(c.ResetBody, values, true), ct).ConfigureAwait(false);
+            await _mailer.SendAsync(c, found.Email, Mailer.Fill(c.ResetSubject, values, false), Mailer.Fill(c.ResetBody, values, true), ServerName, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -397,14 +398,17 @@ public class ResetService
         });
     }
 
+    /// <summary>Days the cancel link sent to the previous address works.</summary>
+    private const int CancelDays = 7;
+
     public const string UsedMessage = "That address is already used by another account. Enter a different one.";
 
     /// <summary>
-    /// Starts an email change from the person's profile. A confirmation link goes to the address on file, so a stolen session
-    /// alone can't redirect reset links, or to the new address when none is on file. An address another account already uses is
-    /// refused. Returns where the link was sent.
+    /// Starts an email change. The new address gets a link that confirms it, and the address on file, if there is one, is told
+    /// and gets a link that cancels it. An address another account already uses is refused. Returns where the confirmation
+    /// went, and who was told (null if nobody).
     /// </summary>
-    public async Task<string> RequestEmailChangeAsync(User user, string newEmail, string fallbackBase, CancellationToken ct)
+    public async Task<(string SentTo, string? Notified)> RequestEmailChangeAsync(User user, string newEmail, string fallbackBase, CancellationToken ct)
     {
         var c = Config;
         CheckCanChange(c, user);
@@ -430,7 +434,7 @@ public class ResetService
             throw new InvalidOperationException(UsedMessage);
         }
 
-        return await SendChangeLinkAsync(c, user, newEmail, found.Email ?? newEmail, fallbackBase, ct).ConfigureAwait(false);
+        return await SendChangeLinkAsync(c, user, newEmail, found.Email, fallbackBase, ct).ConfigureAwait(false);
     }
 
     /// <summary>The person picked one of the addresses held for them. Saved straight away unless another account uses it.</summary>
@@ -454,6 +458,7 @@ public class ResetService
         {
             r.Email = email;
             r.EmailUpdatedUtc = DateTime.UtcNow;
+            r.ClearEmailChange();
         });
     }
 
@@ -470,49 +475,116 @@ public class ResetService
         }
     }
 
-    private async Task<string> SendChangeLinkAsync(PluginConfiguration c, User user, string newEmail, string recipient, string fallbackBase, CancellationToken ct)
+    private async Task<(string SentTo, string? Notified)> SendChangeLinkAsync(PluginConfiguration c, User user, string newEmail, string? oldEmail, string fallbackBase, CancellationToken ct)
     {
         var record = _store.Get(user.Id);
         var wait = Math.Max(1, c.ResendMinutes);
         if (record?.EmailChangeSentUtc is DateTime sent && DateTime.UtcNow - sent < TimeSpan.FromMinutes(wait))
         {
-            throw new InvalidOperationException($"A confirmation email was sent less than {wait} minutes ago. Check your inbox, or try again shortly.");
+            throw new InvalidOperationException($"A confirmation email was just sent. Check your inbox, or try again in {(wait == 1 ? "a minute" : wait + " minutes")}.");
         }
 
-        var minutes = LinkMinutes(c);
+        // Asking again for the same address only resends the confirmation. The old address already has its notice.
+        var again = record?.EmailChangePending() == true && string.Equals(record.EmailChangeNew, newEmail, StringComparison.OrdinalIgnoreCase);
         var token = ResetToken.Generate();
+        var cancelToken = oldEmail is null || again ? null : ResetToken.Generate();
+        var minutes = LinkMinutes(c);
+        var values = new Dictionary<string, string>
+        {
+            ["username"] = user.Username,
+            ["newEmail"] = newEmail,
+            ["minutes"] = minutes.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["days"] = CancelDays.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["serverName"] = ServerName,
+            ["accentColor"] = _mailer.Accent(c),
+            ["confirmUrl"] = PublicBase(c, fallbackBase) + "/PasswordReset/ConfirmEmail#" + token,
+            ["cancelUrl"] = PublicBase(c, fallbackBase) + "/PasswordReset/CancelEmail#" + cancelToken
+        };
         _store.Update(user.Id, r =>
         {
             r.EmailChangeHash = ResetToken.Hash(token);
             r.EmailChangeNew = newEmail;
             r.EmailChangeSentUtc = DateTime.UtcNow;
             r.EmailChangeExpiresUtc = DateTime.UtcNow.AddMinutes(minutes);
+            r.EmailCancels.RemoveAll(x => x.ExpiresUtc < DateTime.UtcNow);
+            if (cancelToken is not null)
+            {
+                r.EmailCancels.Add(new EmailCancel { Hash = ResetToken.Hash(cancelToken), Address = oldEmail!, ExpiresUtc = DateTime.UtcNow.AddDays(CancelDays) });
+            }
         });
 
-        var url = PublicBase(c, fallbackBase) + "/PasswordReset/ConfirmEmail#" + token;
-        Func<string, string> enc = System.Net.WebUtility.HtmlEncode!;
-        var body =
-            $"<p>Hi {enc(user.Username)},</p>" +
-            $"<p>Someone (hopefully you) asked to use <b>{enc(newEmail)}</b> as the email address for your {enc(ServerName)} account.</p>" +
-            $"<p><a href=\"{enc(url)}\" style=\"display:inline-block;padding:.7em 1.3em;background:#00a4dc;color:#fff;border-radius:6px;text-decoration:none;font-weight:600\">Confirm the change</a></p>" +
-            $"<p>The link works once and expires in {minutes} minutes. If the button doesn't work, copy this address into your browser:<br><a href=\"{enc(url)}\">{enc(url)}</a></p>" +
-            "<p>If you didn't ask for this, ignore this email. Your address stays as it is.</p>";
         try
         {
-            await _mailer.SendAsync(c, recipient, $"Confirm your new {ServerName} email address", body, ct).ConfigureAwait(false);
+            // The notice goes first: if it can't be sent, the change doesn't go ahead without the old address knowing.
+            if (cancelToken is not null)
+            {
+                await _mailer.SendAsync(c, oldEmail!, $"Your {ServerName} email address is being changed", Mailer.Fill(PluginConfiguration.ChangeNoticeBody, values, true), ServerName, ct).ConfigureAwait(false);
+            }
+
+            await _mailer.SendAsync(c, newEmail, $"Confirm your {ServerName} email address", Mailer.Fill(PluginConfiguration.ConfirmEmailBody, values, true), ServerName, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _store.Update(user.Id, r => r.EmailChangeHash = null);
+            _store.Update(user.Id, r =>
+            {
+                r.ClearEmailChange();
+                r.EmailChangeSentUtc = null;
+            });
             _logger.LogError(ex, "Could not email an email-change confirmation to {User}", user.Username);
             throw new InvalidOperationException("The confirmation email couldn't be sent. Try again later.");
         }
 
-        return Mask(recipient);
+        return (Mask(newEmail), cancelToken is null ? null : Mask(oldEmail!));
     }
 
     /// <summary>Applies a confirmed email change. Returns the new address, or null if the link is invalid, used or expired.</summary>
-    public string? ConfirmEmailChange(string? token)
+    public async Task<string?> ConfirmEmailChangeAsync(string? token, CancellationToken ct)
+    {
+        if (!ResetToken.LooksValid(token))
+        {
+            return null;
+        }
+
+        var c = Config;
+        var hash = ResetToken.Hash(token!);
+        bool Matches(UserRecord r) => r.EmailChangePending() && ResetToken.SameHash(r.EmailChangeHash!, hash);
+        var record = _store.All().FirstOrDefault(Matches);
+        if (record is null || !EmailLookup.LooksLikeEmail(record.EmailChangeNew)
+            || _users.GetUserById(record.UserId) is not { } user || Ineligible(c, user) is not null)
+        {
+            return null;
+        }
+
+        if (await _emails.UsedByOtherAsync(c, user.Id, record.EmailChangeNew!, ct).ConfigureAwait(false))
+        {
+            throw new InvalidOperationException("That address is now used by another account. Ask for a different one from your profile.");
+        }
+
+        string? email = null;
+        _store.Update(user.Id, r =>
+        {
+            // Checked again under the lock, in case it was cancelled or replaced meanwhile.
+            if (Matches(r))
+            {
+                email = r.EmailChangeNew;
+                r.Email = email;
+                r.EmailUpdatedUtc = DateTime.UtcNow;
+                r.ClearEmailChange();
+            }
+        });
+        if (email is not null)
+        {
+            _logger.LogInformation("{User} confirmed a new email address", user.Username);
+        }
+
+        return email;
+    }
+
+    /// <summary>
+    /// Cancels an email change from the link sent to the previous address, putting that address back if the change already
+    /// went through. Returns the address the account keeps, or null if the link is invalid, used or expired.
+    /// </summary>
+    public string? CancelEmailChange(string? token)
     {
         if (!ResetToken.LooksValid(token))
         {
@@ -520,25 +592,39 @@ public class ResetService
         }
 
         var hash = ResetToken.Hash(token!);
-        var record = _store.All().FirstOrDefault(r => r.EmailChangeHash is not null && ResetToken.SameHash(r.EmailChangeHash, hash));
-        if (record is null || record.EmailChangeExpiresUtc is not DateTime exp || exp < DateTime.UtcNow
-            || !EmailLookup.LooksLikeEmail(record.EmailChangeNew)
-            || _users.GetUserById(record.UserId) is not { } user || Ineligible(Config, user) is not null)
+        bool Matches(EmailCancel x) => x.ExpiresUtc > DateTime.UtcNow && ResetToken.SameHash(x.Hash, hash);
+        var record = _store.All().FirstOrDefault(r => r.EmailCancels.Any(Matches));
+        if (record is null)
         {
             return null;
         }
 
-        var email = record.EmailChangeNew!;
+        string? kept = null;
         _store.Update(record.UserId, r =>
         {
-            r.Email = email;
+            var i = r.EmailCancels.FindIndex(Matches);
+            if (i < 0)
+            {
+                return;
+            }
+
+            kept = r.EmailCancels[i].Address;
+            r.Email = kept;
             r.EmailUpdatedUtc = DateTime.UtcNow;
-            r.EmailChangeHash = null;
-            r.EmailChangeNew = null;
-            r.EmailChangeExpiresUtc = null;
+            r.ClearEmailChange();
+
+            // Later links belong to changes made after this one, which are undone with it. A reset link may have gone to the
+            // address being removed, so that stops working too.
+            r.EmailCancels.RemoveRange(i, r.EmailCancels.Count - i);
+            r.TokenHash = null;
+            r.TokenExpiresUtc = null;
         });
-        _logger.LogInformation("{User} confirmed a new email address", user.Username);
-        return email;
+        if (kept is not null)
+        {
+            _logger.LogWarning("An email address change for {User} was cancelled from the previous address", _users.GetUserById(record.UserId)?.Username ?? "a removed user");
+        }
+
+        return kept;
     }
 
     public static string PublicBase(PluginConfiguration c, string fallbackBase) =>

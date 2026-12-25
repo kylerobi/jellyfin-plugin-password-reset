@@ -49,7 +49,7 @@ Screenshots are from a stock Jellyfin 12.4 web client with no custom CSS.
 
 ### Email
 
-Port 587 with STARTTLS works with most providers (Gmail, iCloud, Outlook, Fastmail); port 465 isn't supported. Use an app password where your provider needs one. The email's subject and message can be edited, with placeholders `{username}`, `{resetUrl}`, `{minutes}`, `{serverName}` and `{loginUrl}`. Emails edited in version 0.1.0.x (which sent temporary passwords) are switched to the new default, since they have no link.
+Port 587 with STARTTLS works with most providers (Gmail, iCloud, Outlook, Fastmail); port 465 isn't supported. Use an app password where your provider needs one. The email's subject and message can be edited, with placeholders `{username}`, `{resetUrl}`, `{minutes}`, `{serverName}`, `{loginUrl}` and `{accentColor}`. Emails come in a layout with a logo header and a footer. When the Account Requests plugin is installed, they use its logo and colours so emails from both match; otherwise set your own under **Email look**. Emails edited in version 0.1.0.x (which sent temporary passwords) are switched to the new default, since they have no link.
 
 ### Email confirmation and conflicts
 
@@ -57,7 +57,7 @@ The add-your-email prompt shown at sign-in emails a confirmation link to the add
 
 ### Profile page
 
-On each person's own profile page in the web client, the plugin shows their email address with a **Change email address** button, and the password fields sit behind a **Change password** button. To change the address, the person enters the new one twice and a confirmation link is emailed to the address on file (or to the new address when none is on file yet). The address only changes once that link is opened, so a signed-in session on its own can't redirect reset links. The section is hidden for accounts that can't use email reset, or while email isn't set up.
+On each person's own profile page in the web client, the plugin shows their email address with a **Change email address** button, and the password fields sit behind a **Change password** button. To change the address, the person enters the new one twice and a link is emailed to the new address, to prove it's theirs, and the address only changes once it's opened. The address on file, if there is one, is told about the change and gets a link to cancel it. That link works for 7 days, and puts the old address back if the change already went through. The section is hidden for accounts that can't use email reset, or while email isn't set up.
 
 ### Seerr
 
