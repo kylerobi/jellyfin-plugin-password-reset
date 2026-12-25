@@ -1,7 +1,9 @@
+using Jellyfin.Data.Events.Users;
 using Jellyfin.Plugin.PasswordReset.Data;
 using Jellyfin.Plugin.PasswordReset.Services;
-using MediaBrowser.Controller;
+using MediaBrowser.Controller.Events;
 using MediaBrowser.Controller.Plugins;
+using MediaBrowser.Controller;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -18,6 +20,10 @@ public class ServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<EmailLookup>();
         serviceCollection.AddSingleton<ResetService>();
         serviceCollection.AddSingleton<WebHooks>();
+        serviceCollection.AddScoped<IEventConsumer<UserDeletedEventArgs>, DeletedUserConsumer>();
+        serviceCollection.AddHostedService<DeletedUserCleanup>();
+        serviceCollection.AddSingleton<SeerrSync>();
+        serviceCollection.AddHostedService(p => p.GetRequiredService<SeerrSync>());
 
         // Adds the sign-in and web client hooks in front of Jellyfin's own request pipeline.
         serviceCollection.AddTransient<IStartupFilter, WebHooksStartupFilter>();

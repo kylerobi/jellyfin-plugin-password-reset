@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <title>Confirm your new email address</title>
+  <link rel="stylesheet" href="../Branding/Css.css">
+  <link rel="stylesheet" href="Assets/style.css">
+  <link rel="stylesheet" href="Assets/custom.css">
+</head>
+<body class="pr-page pr-reset">
+  <main class="pr-card">
+    <div id="Ask">
+      <h1 id="Title">Confirm your new email address</h1>
+      <p class="pr-sub" id="Intro">Press the button to confirm the new email address for your <span id="Server">Jellyfin</span> account. Reset links will go to it.</p>
+      <div class="pr-error" id="Error" role="alert"></div>
+      <div class="pr-actions"><button type="button" class="primary" id="ConfirmBtn">Confirm the change</button></div>
+    </div>
+
+    <div id="Expired" class="pr-hidden">
+      <h1>This link doesn't work any more</h1>
+      <p class="pr-sub" id="ExpiredText">Confirmation links work once and expire. Ask for a new one from your profile in Jellyfin.</p>
+    </div>
+
+    <div id="Done" class="pr-done pr-hidden">
+      <div class="pr-icon">✓</div>
+      <h2 id="DoneTitle">Email address changed</h2>
+      <p><span id="DoneText">Your account now uses</span> <strong id="NewEmail"></strong>.</p>
+      <p id="CancelHint" class="pr-hint pr-hidden">If you didn't ask for the change, <a href="Forgot">choose a new password</a> too: someone may be signed in to your account.</p>
+    </div>
+
+    <p class="pr-foot"><a href="../web/#/login">Back to sign in</a></p>
+  </main>
+  <script>window.PasswordResetPage = /*SETTINGS*/null;</script>
+  <script src="Assets/confirmemail.js"></script>
+</body>
+</html>

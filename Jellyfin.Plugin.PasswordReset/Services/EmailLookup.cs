@@ -127,6 +127,108 @@ public class EmailLookup
         return result;
     }
 
+    /// <summary>Addresses held by this plugin or Account Requests (not Seerr), by Jellyfin user id.</summary>
+    public Dictionary<Guid, string> LocalEmails(PluginConfiguration c)
+    {
+        var result = new Dictionary<Guid, string>();
+        if (c.UseAccountRequestsEmail)
+        {
+            foreach (var (id, email) in AccountRequestsEmails())
+            {
+                result[id] = email;
+            }
+        }
+
+        foreach (var r in _store.All())
+        {
+            if (LooksLikeEmail(r.Email))
+            {
+                result[r.UserId] = r.Email!.Trim();
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>Every different address held here for a user (saved in the plugin first, then Account Requests).</summary>
+    public Dictionary<Guid, List<FoundEmail>> Candidates(PluginConfiguration c)
+    {
+        var result = new Dictionary<Guid, List<FoundEmail>>();
+        void Add(Guid id, string email, EmailSource src)
+        {
+            if (!result.TryGetValue(id, out var list))
+            {
+                result[id] = list = new List<FoundEmail>();
+            }
+
+            if (!list.Any(f => string.Equals(f.Email, email, StringComparison.OrdinalIgnoreCase)))
+            {
+                list.Add(new FoundEmail(email, src));
+            }
+        }
+
+        foreach (var r in _store.All())
+        {
+            if (LooksLikeEmail(r.Email))
+            {
+                Add(r.UserId, r.Email!.Trim(), EmailSource.Plugin);
+            }
+        }
+
+        if (c.UseAccountRequestsEmail)
+        {
+            foreach (var (id, email) in AccountRequestsEmails())
+            {
+                Add(id, email, EmailSource.AccountRequests);
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// The different addresses held for this person (saved here, from Account Requests, on their Seerr account), for them to
+    /// choose between.
+    /// </summary>
+    public async Task<List<FoundEmail>> ChoicesAsync(PluginConfiguration c, Guid userId, CancellationToken ct)
+    {
+        var list = Candidates(c).TryGetValue(userId, out var local) ? new List<FoundEmail>(local) : new List<FoundEmail>();
+        if (SeerrClient.IsConfigured(c))
+        {
+            var seerr = await SeerrEmailsAsync(c, false, ct).ConfigureAwait(false);
+            if (seerr is not null && seerr.TryGetValue(userId, out var s)
+                && !list.Any(f => string.Equals(f.Email, s, StringComparison.OrdinalIgnoreCase)))
+            {
+                list.Add(new FoundEmail(s, EmailSource.Seerr));
+            }
+        }
+
+        return list;
+    }
+
+    /// <summary>True when another Jellyfin user (or their Seerr account) already has this address.</summary>
+    public async Task<bool> UsedByOtherAsync(PluginConfiguration c, Guid userId, string email, CancellationToken ct)
+    {
+        foreach (var (id, list) in Candidates(c))
+        {
+            if (id != userId && list.Any(f => string.Equals(f.Email, email, StringComparison.OrdinalIgnoreCase)))
+            {
+                return true;
+            }
+        }
+
+        if (SeerrClient.IsConfigured(c))
+        {
+            var seerr = await SeerrEmailsAsync(c, false, ct).ConfigureAwait(false);
+            if (seerr is not null && seerr.Any(kv => kv.Key != userId && string.Equals(kv.Value, email, StringComparison.OrdinalIgnoreCase)))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>Forgets the cached Seerr list, e.g. after the settings change.</summary>
     public void ClearCache()
     {

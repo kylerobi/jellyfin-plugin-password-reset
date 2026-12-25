@@ -1,24 +1,25 @@
-/* Default look (matches a green, rounded Jellyfin theme). Every colour and size comes from the
-   --pr-* variables below; the plugin's Appearance setting can override them. */
+/* Default look. It follows the server's Jellyfin theme: the pages load Jellyfin's Branding CSS first, and the
+   --pr-* variables below read the theme's variables (--theme-base-colour, --theme-roundness and so on), falling
+   back to Jellyfin's own blue when there are none. The plugin's Appearance setting can override them. */
 :root {
-  --pr-bg: #101010;
+  --pr-bg: var(--theme-background-colour, var(--jf-palette-background-default, #101010));
   --pr-background: url('../Branding/Splashscreen?format=jpg&foregroundLayer=20.0');
   --pr-box: #000000bf;
-  --pr-blur: 16px;
-  --pr-round: 2rem;
-  --pr-field-round: 8px;
+  --pr-blur: var(--theme-blur, 16px);
+  --pr-round: var(--theme-roundness, 2rem);
+  --pr-field-round: var(--input-roundness, 8px);
   --pr-field: #333;
   --pr-field-focus: var(--pr-accent);
   --pr-label: var(--pr-accent);
-  --pr-text: #dbdbdb;
+  --pr-text: var(--theme-text-colour, var(--jf-palette-text-primary, #dbdbdb));
   --pr-heading: #fff;
   --pr-muted: #a8a8a8;
-  --pr-accent: #096b48;
-  --pr-accent-hover: #0b8259;
+  --pr-accent: var(--theme-base-colour, var(--jf-palette-primary-main, #00a4dc));
+  --pr-accent-hover: color-mix(in srgb, var(--pr-accent) 82%, white);
   --pr-button-text: #fff;
-  --pr-shine: #fff3;
+  --pr-shine: var(--theme-menu-shadow-colour, #fff3);
   --pr-error: #ff7a7a;
-  --pr-ok: #5dd000;
+  --pr-ok: var(--watched-indication, #5dd000);
   --pr-font: "Noto Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   color-scheme: dark;
 }

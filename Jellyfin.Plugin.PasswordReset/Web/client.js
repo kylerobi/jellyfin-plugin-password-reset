@@ -66,6 +66,7 @@
         call('GET', 'Me').then(function (me) {
             checkedToken = t;
             if (me.mustChangePassword) showPassword(me);
+            else if (me.emailChoices && me.emailChoices.length > 1) showChoose(me);
             else if (me.needsEmail) showEmail(me);
         }).catch(function () { /* try again on the next check */ }).then(function () { busy = false; });
     }
@@ -85,7 +86,7 @@
         var st = document.createElement('style');
         st.id = 'prStyles';
         st.textContent =
-            ':root{--pr-box:#000000bf;--pr-blur:16px;--pr-round:2rem;--pr-field-round:8px;--pr-field:#333;--pr-field-focus:var(--pr-accent);--pr-label:var(--pr-accent);--pr-text:#dbdbdb;--pr-heading:#fff;--pr-muted:#a8a8a8;--pr-accent:#096b48;--pr-accent-hover:#0b8259;--pr-button-text:#fff;--pr-shine:#fff3;--pr-error:#ff7a7a;--pr-ok:#5dd000;--pr-font:"Noto Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--pr-backdrop:rgba(0,0,0,.55)}' +
+            ':root{--pr-box:#000000bf;--pr-blur:var(--theme-blur,16px);--pr-round:var(--theme-roundness,2rem);--pr-field-round:var(--input-roundness,8px);--pr-field:#333;--pr-field-focus:var(--pr-accent);--pr-label:var(--pr-accent);--pr-text:var(--theme-text-colour,var(--jf-palette-text-primary,#dbdbdb));--pr-heading:#fff;--pr-muted:#a8a8a8;--pr-accent:var(--theme-base-colour,var(--jf-palette-primary-main,#00a4dc));--pr-accent-hover:color-mix(in srgb,var(--pr-accent) 82%,white);--pr-button-text:#fff;--pr-shine:var(--theme-menu-shadow-colour,#fff3);--pr-error:#ff7a7a;--pr-ok:var(--watched-indication,#5dd000);--pr-font:"Noto Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--pr-backdrop:rgba(0,0,0,.55)}' +
             '#prOverlay{position:fixed;inset:0;z-index:2147483000;background:var(--pr-backdrop);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;overflow:auto;padding:24px 16px;box-sizing:border-box;font:16px/1.5 var(--pr-font);color:var(--pr-text)}' +
             '#prOverlay *{box-sizing:border-box}' +
             '#prOverlay .pr-card{width:100%;max-width:480px;margin:auto;background:var(--pr-box);-webkit-backdrop-filter:blur(var(--pr-blur));backdrop-filter:blur(var(--pr-blur));border-radius:var(--pr-round);padding:2.6em 2.4em 2em;box-shadow:inset 0 1px var(--pr-shine),0 10px 40px rgba(0,0,0,.5)}' +
@@ -106,6 +107,7 @@
             '#prOverlay button:hover{background:var(--pr-accent-hover)}' +
             '#prOverlay button:focus-visible{outline:2px solid #fff;outline-offset:2px}' +
             '#prOverlay button:disabled{opacity:.6;cursor:default}' +
+            '#prOverlay .pr-opt{display:flex;align-items:center;gap:.8em;height:auto;padding:.9em 1.2em;cursor:pointer}#prOverlay .pr-opt input{width:auto;height:auto;flex:none}#prOverlay .pr-opt span{position:static;font-size:1em;color:var(--pr-text);pointer-events:auto}#prOverlay .pr-opt em{color:var(--pr-muted);font-style:normal;font-size:.85em}#prOverlay .pr-opt:focus-within{background:var(--pr-field)}' +
             '#prOverlay .pr-foot{text-align:center;margin-top:1.2em;font-size:.9em}' +
             '#prOverlay .pr-foot a{color:var(--pr-text);cursor:pointer;text-decoration:none;padding:.4em 1em;border-radius:var(--pr-round)}' +
             '#prOverlay .pr-foot a:hover{background:var(--pr-shine)}' +
@@ -216,16 +218,23 @@
 
     function showEmail(me, note) {
         var el = open(
-            '<h2>Add your email address</h2>' +
-            '<p class="pr-sub">' + (note ? esc(note) + ' ' : '') + esc(me.serverName || 'Jellyfin') + ' uses it to send you a reset link if you ever forget your password. It isn’t shared or used for anything else.</p>' +
+            '<h2>' + (me.pendingTo ? 'Confirm your email address' : 'Add your email address') + '</h2>' +
+            '<p class="pr-sub">' + (note ? esc(note) + ' ' : '') + esc(me.serverName || 'Jellyfin') + ' uses it to send you a reset link if you ever forget your password. It isn’t shared or used for anything else. We’ll email a link to confirm it’s yours.</p>' +
+            (me.pendingTo ? '<p class="pr-sub"><strong>Your email address isn’t confirmed yet.</strong> We sent a link to ' + esc(me.pendingTo) + '. Open it to finish, or enter a different address below to get a new link.</p>' : '') +
             '<form id="prEmailForm" autocomplete="on" novalidate>' +
             '<label><span>Email</span><input type="email" id="prEmail" name="email" autocomplete="email" inputmode="email" maxlength="254" required></label>' +
             '<label><span>Confirm email</span><input type="email" id="prEmail2" name="email-confirm" autocomplete="off" inputmode="email" maxlength="254" required></label>' +
             '<div class="pr-error" id="prErr" role="alert"></div>' +
-            '<button type="submit" id="prSave">Save email</button>' +
-            '</form>' + signOutLink());
+            '<button type="submit" id="prSave">Send confirmation email</button>' +
+            '</form>' + (me.pendingTo ? '<p class="pr-foot"><a id="prResend">Resend the link to ' + esc(me.pendingTo) + '</a></p>' : '') + signOutLink());
         wireSignOut(el);
         var a = el.querySelector('#prEmail'), b = el.querySelector('#prEmail2'), err = el.querySelector('#prErr');
+        var resend = el.querySelector('#prResend');
+        if (resend) resend.addEventListener('click', function () {
+            err.style.color = ''; err.textContent = 'Sending…';
+            call('POST', 'Me/Email/Resend').then(function (r) { err.style.color = 'var(--pr-ok)'; err.textContent = 'Sent again to ' + r.sentTo + '. Check your inbox and spam folder.'; })
+                .catch(function (x) { err.style.color = ''; err.textContent = x.message; });
+        });
         el.querySelector('#prEmailForm').addEventListener('submit', function (e) {
             e.preventDefault();
             err.textContent = '';
@@ -234,7 +243,37 @@
             if (v.toLowerCase() !== b.value.trim().toLowerCase()) { err.textContent = 'The two email addresses don’t match.'; b.focus(); return; }
             var btn = el.querySelector('#prSave');
             btn.disabled = true;
-            call('POST', 'Me/Email', { Email: v, Confirm: b.value.trim() }).then(function () {
+            call('POST', 'Me/Email', { Email: v, Confirm: b.value.trim() }).then(function (r) {
+                done('Check your email', 'We sent a confirmation link to ' + r.sentTo + '. Open it to finish. Until you do, your address isn’t saved.');
+            }).catch(function (x) { err.textContent = x.message; btn.disabled = false; });
+        });
+    }
+
+    // Several different addresses are held for this person (for example from sign-up and from Seerr): ask which to use.
+    function showChoose(me) {
+        var firstFree = -1;
+        me.emailChoices.forEach(function (o, i) { if (firstFree < 0 && !o.taken) firstFree = i; });
+        var opts = me.emailChoices.map(function (o, i) {
+            var src = { Plugin: 'saved on this server', AccountRequests: 'from your account request', Seerr: 'on your Seerr account' }[o.source] || '';
+            return '<label class="pr-opt"' + (o.taken ? ' style="opacity:.55;cursor:default"' : '') + '><input type="radio" name="prChoice" value="' + esc(o.email) + '"' + (o.taken ? ' disabled' : (i === firstFree ? ' checked' : '')) + '><span>' + esc(o.email) + (o.taken ? ' <em>(already used by another account)</em>' : (src ? ' <em>(' + esc(src) + ')</em>' : '')) + '</span></label>';
+        }).join('');
+        var anyFree = firstFree >= 0;
+        var el = open(
+            '<h2>Which email should we use?</h2>' +
+            '<p class="pr-sub">We have more than one address for you. ' + esc(me.serverName || 'Jellyfin') + ' sends your password reset links to the one you pick.</p>' +
+            '<form id="prChooseForm">' + opts +
+            '<div class="pr-error" id="prErr" role="alert"></div>' +
+            (anyFree ? '<button type="submit" id="prSave">Use this address</button>' : '<p class="pr-sub">None of these can be used, because other accounts already have them. Enter a different address instead.</p>') + '</form>' +
+            '<p class="pr-foot"><a id="prOther">Use a different address</a></p>' + signOutLink());
+        wireSignOut(el);
+        el.querySelector('#prOther').addEventListener('click', function () { showEmail(me); });
+        el.querySelector('#prChooseForm').addEventListener('submit', function (e) {
+            e.preventDefault();
+            var picked = el.querySelector('input[name=prChoice]:checked');
+            var err = el.querySelector('#prErr'), btn = el.querySelector('#prSave');
+            if (!picked) return;
+            btn.disabled = true; err.textContent = '';
+            call('POST', 'Me/Email/Choose', { Email: picked.value }).then(function () {
                 done('Email saved', 'Thanks. If you forget your password, use “Forgot password” on the sign-in page.');
             }).catch(function (x) { err.textContent = x.message; btn.disabled = false; });
         });
@@ -250,4 +289,138 @@
     document.addEventListener('viewshow', check);
     setInterval(check, 2000);
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', check); else check();
+
+    // ---------- profile page: email address, and the password fields behind a button ----------
+    function onProfile() { return /^#!?\/?userprofile/i.test(location.hash); }
+
+    function ownProfile() {
+        var m = /[?&]userId=([0-9a-f-]+)/i.exec(location.hash);
+        if (!m) return true;
+        try { return window.ApiClient.getCurrentUserId().replace(/-/g, '').toLowerCase() === m[1].replace(/-/g, '').toLowerCase(); } catch (e) { return false; }
+    }
+
+    function mk(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+    function btn(label, cls) { var b = mk('button', 'emby-button raised ' + (cls || ''), '<span>' + esc(label) + '</span>'); b.type = 'button'; return b; }
+    function field(label, type, name, auto) {
+        return mk('div', 'inputContainer', '<label class="inputLabel inputLabelUnfocused">' + esc(label) + '</label><input class="emby-input" type="' + type + '" name="' + name + '" autocomplete="' + auto + '" maxlength="254">');
+    }
+
+    function profileStyles() {
+        if (document.getElementById('prProfileStyles')) return;
+        var st = document.createElement('style');
+        st.id = 'prProfileStyles';
+        st.textContent =
+            '.prCard{margin:0 auto 1.4em;max-width:50em;padding:1.2em 1.5em;background:rgba(255,255,255,.05);border-radius:1.2em;box-sizing:border-box}' +
+            '.prCard .prHead{display:flex;align-items:center;justify-content:space-between;gap:1em;flex-wrap:wrap}' +
+            '.prCard .prTitle{font-size:.8em;text-transform:uppercase;letter-spacing:.08em;opacity:.65;margin:0 0 .2em}' +
+            '.prCard .prValue{font-size:1.1em;word-break:break-all}' +
+            '.prCard .prValue.prNone{opacity:.6;font-style:italic}' +
+            '.prCard .prBtns{display:flex;gap:.6em;flex-wrap:wrap;margin-top:1em}' +
+            '.prCard .prHead .emby-button,.prCard .prBtns .emby-button{margin:0;padding:.6em 1.4em;border-radius:2em;width:auto}' +
+            '.prCard .prMsg{margin:.8em 0 0;font-size:.92em;line-height:1.4}' +
+            '.prCard .prMsg.prErr{color:#ff7a7a}.prCard .prMsg.prOk{color:#5dd000}' +
+            '.prCard .prEdit{margin-top:1em;border-top:1px solid rgba(255,255,255,.1);padding-top:1.2em}' +
+            '.prCard .prEdit .inputContainer,.prCard form .inputContainer{margin-bottom:1.1em}' +
+            '.prCard form.updatePasswordForm{margin:0!important}' +
+            '.prCard form .detailSection{margin-top:1em;border-top:1px solid rgba(255,255,255,.1);padding-top:1.2em}' +
+            '.prCard form .detailSection .emby-button{width:auto;padding:.6em 1.4em;border-radius:2em;margin:0}' +
+            '.prCard form .detailSection #btnResetPassword.hide{display:none!important}' +
+            '.prCard form .detailSection>div:last-child{display:flex;gap:.6em;flex-wrap:wrap;margin-top:.4em}' +
+            '.prCard form .detailSection>br{display:none}';
+        document.head.appendChild(st);
+    }
+
+    function enhanceProfile() {
+        if (!onProfile() || !ownProfile() || !token()) return;
+        var form = document.querySelector('form.updatePasswordForm');
+        if (!form || form.getAttribute('data-pr') === '1') return;
+        form.setAttribute('data-pr', '1');
+        profileStyles();
+
+        // Password card: one button, the three fields appear when it's pressed.
+        var pwCard = mk('div', 'prCard');
+        var section = form.querySelector('.detailSection');
+        form.parentNode.insertBefore(pwCard, form);
+        var pwHead = mk('div', 'prHead', '<div><div class="prTitle">Password</div><div class="prValue">••••••••</div></div>');
+        var toggle = btn('Change password', 'prChangePw');
+        pwHead.appendChild(toggle);
+        pwCard.appendChild(pwHead);
+        pwCard.appendChild(form);
+        if (section) {
+            var cancel = btn('Cancel', 'button-cancel');
+            var collapse = function () {
+                section.style.display = 'none';
+                toggle.style.display = '';
+                Array.prototype.forEach.call(form.querySelectorAll('input'), function (i) { i.value = ''; });
+            };
+            section.style.display = 'none';
+            toggle.addEventListener('click', function () {
+                section.style.display = '';
+                toggle.style.display = 'none';
+                var first = form.querySelector('input'); if (first) first.focus();
+            });
+            cancel.addEventListener('click', collapse);
+            var save = section.querySelector('button[type=submit]');
+            if (save && save.parentElement) { save.classList.remove('block'); save.parentElement.appendChild(cancel); }
+            form.addEventListener('submit', function () {
+                // Jellyfin clears the fields once the password is saved; fold the form away then.
+                setTimeout(function () { var n = form.querySelector('#txtNewPassword'); if (n && n.value === '' && section.style.display !== 'none') collapse(); }, 2500);
+            });
+        }
+
+        // Email card.
+        call('GET', 'Me').then(function (me) {
+            if (!me.canChangeEmail || !pwCard.isConnected || document.getElementById('prEmailBlock')) return;
+            var card = mk('div', 'prCard');
+            card.id = 'prEmailBlock';
+            var head = mk('div', 'prHead', '<div><div class="prTitle">Email address</div><div class="prValue' + (me.email ? '' : ' prNone') + '">' + (me.email ? esc(me.email) : 'No email address on file') + '</div></div>');
+            var change = btn(me.email ? 'Change email' : 'Add email', '');
+            head.appendChild(change);
+            if (me.emailChoices && me.emailChoices.length > 1) {
+                var pick = btn('Choose which email to use', '');
+                pick.addEventListener('click', function () { showChoose(me); });
+                head.appendChild(pick);
+            }
+            var msg = mk('div', 'prMsg');
+            msg.style.display = 'none';
+            if (me.pendingTo) {
+                var wait = btn('Resend link', '');
+                head.appendChild(wait);
+                msg.className = 'prMsg';
+                msg.textContent = 'Not confirmed yet: open the link we sent to ' + me.pendingTo + '.';
+                msg.style.display = '';
+                wait.addEventListener('click', function () {
+                    wait.disabled = true; msg.className = 'prMsg'; msg.textContent = 'Sending…';
+                    call('POST', 'Me/Email/Resend').then(function (r) { msg.className = 'prMsg prOk'; msg.textContent = 'Sent again to ' + r.sentTo + '. Check your inbox and spam folder.'; },
+                        function (x) { msg.className = 'prMsg prErr'; msg.textContent = x.message; }).then(function () { wait.disabled = false; });
+                });
+            }
+            var edit = mk('div', 'prEdit');
+            edit.style.display = 'none';
+            var f1 = field('New email address', 'email', 'email', 'email'), f2 = field('Confirm new email address', 'email', 'email-confirm', 'off');
+            var row = mk('div', 'prBtns', '');
+            var send = btn('Send confirmation email', 'button-submit'), cancel2 = btn('Cancel', 'button-cancel');
+            row.appendChild(send); row.appendChild(cancel2);
+            edit.appendChild(f1); edit.appendChild(f2); edit.appendChild(row);
+            function say(t, kind) { msg.className = 'prMsg ' + (kind || ''); msg.textContent = t; msg.style.display = t ? '' : 'none'; }
+            function reset() { edit.style.display = 'none'; change.style.display = ''; f1.querySelector('input').value = ''; f2.querySelector('input').value = ''; }
+            change.addEventListener('click', function () { say(''); edit.style.display = ''; change.style.display = 'none'; f1.querySelector('input').focus(); });
+            cancel2.addEventListener('click', function () { say(''); reset(); });
+            send.addEventListener('click', function () {
+                var a = f1.querySelector('input').value.trim(), b = f2.querySelector('input').value.trim();
+                if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(a)) { say('Enter a valid email address, like name@example.com.', 'prErr'); return; }
+                if (a.toLowerCase() !== b.toLowerCase()) { say('The two email addresses don’t match.', 'prErr'); return; }
+                send.disabled = true; say('Sending…');
+                call('POST', 'Me/Email/Change', { Email: a, Confirm: b }).then(function (r) {
+                    reset();
+                    say('We sent a confirmation link to ' + r.sentTo + '. Open it to finish. Your address stays the same until you do.' + (r.notified ? ' We also let ' + r.notified + ' know.' : ''), 'prOk');
+                }, function (err) { say(err.message, 'prErr'); }).then(function () { send.disabled = false; });
+            });
+            card.appendChild(head); card.appendChild(msg); card.appendChild(edit);
+            pwCard.parentNode.insertBefore(card, pwCard);
+        }).catch(function () { /* the profile page still works without it */ });
+    }
+
+    new MutationObserver(function () { if (onProfile()) enhanceProfile(); }).observe(document.documentElement, { childList: true, subtree: true });
+    window.addEventListener('hashchange', function () { setTimeout(enhanceProfile, 300); });
 })();

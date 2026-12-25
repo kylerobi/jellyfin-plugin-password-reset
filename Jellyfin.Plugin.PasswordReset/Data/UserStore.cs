@@ -14,6 +14,17 @@ public class UserRecord
 
     public DateTime? EmailUpdatedUtc { get; set; }
 
+    /// <summary>The address changed here and hasn't been written to Seerr yet. Only set while Seerr sync is on.</summary>
+    public bool SeerrPending { get; set; }
+
+    /// <summary>Sets (or clears) the address, and marks it to be written to Seerr if that's on.</summary>
+    public void SetEmail(string? email)
+    {
+        Email = email;
+        EmailUpdatedUtc = DateTime.UtcNow;
+        SeerrPending = email is not null && Plugin.Instance?.Configuration.SeerrSync == true;
+    }
+
     /// <summary>SHA-256 of the reset link's token while it's waiting to be used.</summary>
     public string? TokenHash { get; set; }
 
@@ -36,6 +47,42 @@ public class UserRecord
     public DateTime? TempUsedUtc { get; set; }
 
     public DateTime? PasswordChangedUtc { get; set; }
+
+    /// <summary>SHA-256 of the token in the link sent to the new address. Cleared once that link is opened.</summary>
+    public string? EmailChangeHash { get; set; }
+
+    /// <summary>The address the person asked to switch to, applied once the link is opened.</summary>
+    public string? EmailChangeNew { get; set; }
+
+    public DateTime? EmailChangeSentUtc { get; set; }
+
+    public DateTime? EmailChangeExpiresUtc { get; set; }
+
+    /// <summary>Whether an email change is still waiting for its link to be opened.</summary>
+    public bool EmailChangePending() =>
+        EmailChangeNew is not null && EmailChangeExpiresUtc > DateTime.UtcNow && EmailChangeHash is not null;
+
+    /// <summary>Cancel links sent to earlier addresses, oldest first. Each can still undo the change it was sent about.</summary>
+    public List<EmailCancel> EmailCancels { get; set; } = new();
+
+    public void ClearEmailChange()
+    {
+        EmailChangeHash = null;
+        EmailChangeNew = null;
+        EmailChangeExpiresUtc = null;
+    }
+}
+
+/// <summary>A cancel link sent to an address when a change away from it was asked for.</summary>
+public class EmailCancel
+{
+    /// <summary>SHA-256 of the link's token.</summary>
+    public string Hash { get; set; } = string.Empty;
+
+    /// <summary>The address the link was sent to, put back if the change already went through.</summary>
+    public string Address { get; set; } = string.Empty;
+
+    public DateTime ExpiresUtc { get; set; }
 }
 
 /// <summary>Keeps the user records in users.json in the plugin's data folder.</summary>
@@ -57,8 +104,12 @@ public class UserStore
         ConfigurationsPath = paths.PluginConfigurationsPath;
         AdminLinkFile = Path.Combine(dir, "admin-reset-link.txt");
         EmailTestFile = Path.Combine(dir, "email-tested.txt");
+        PrivateFile.RestrictAll(_path);
         _items = Load().ToDictionary(x => x.UserId);
     }
+
+    /// <summary>Raised after someone's saved address changes.</summary>
+    public event Action? EmailChanged;
 
     /// <summary>Holds a fingerprint of the mail settings a test email last succeeded with.</summary>
     public string EmailTestFile { get; }
@@ -88,6 +139,8 @@ public class UserStore
     /// <summary>Changes one user's record under the lock and saves it.</summary>
     public UserRecord Update(Guid userId, Action<UserRecord> change)
     {
+        UserRecord result;
+        bool changed;
         lock (_lock)
         {
             if (!_items.TryGetValue(userId, out var r))
@@ -96,20 +149,34 @@ public class UserStore
                 _items[userId] = r;
             }
 
+            var before = r.Email;
             change(r);
             Save();
-            return Clone(r);
+            changed = before != r.Email;
+            result = Clone(r);
         }
+
+        if (changed)
+        {
+            EmailChanged?.Invoke();
+        }
+
+        return result;
     }
 
-    public void Remove(Guid userId)
+    /// <summary>Forgets everyone the test says no longer has an account, and returns how many.</summary>
+    public int RemoveWhere(Func<Guid, bool> gone)
     {
         lock (_lock)
         {
-            if (_items.Remove(userId))
+            var ids = _items.Keys.Where(gone).ToList();
+            ids.ForEach(id => _items.Remove(id));
+            if (ids.Count > 0)
             {
                 Save();
             }
+
+            return ids.Count;
         }
     }
 
@@ -141,8 +208,6 @@ public class UserStore
 
     private void Save()
     {
-        var tmp = _path + ".tmp";
-        File.WriteAllText(tmp, JsonSerializer.Serialize(_items.Values.ToList(), JsonOptions));
-        File.Move(tmp, _path, true);
+        PrivateFile.Write(_path, JsonSerializer.Serialize(_items.Values.ToList(), JsonOptions));
     }
 }
