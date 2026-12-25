@@ -150,6 +150,42 @@ public class EmailLookup
         return result;
     }
 
+    /// <summary>Every different address held here for a user (saved in the plugin first, then Account Requests).</summary>
+    public Dictionary<Guid, List<FoundEmail>> Candidates(PluginConfiguration c)
+    {
+        var result = new Dictionary<Guid, List<FoundEmail>>();
+        void Add(Guid id, string email, EmailSource src)
+        {
+            if (!result.TryGetValue(id, out var list))
+            {
+                result[id] = list = new List<FoundEmail>();
+            }
+
+            if (!list.Any(f => string.Equals(f.Email, email, StringComparison.OrdinalIgnoreCase)))
+            {
+                list.Add(new FoundEmail(email, src));
+            }
+        }
+
+        foreach (var r in _store.All())
+        {
+            if (LooksLikeEmail(r.Email))
+            {
+                Add(r.UserId, r.Email!.Trim(), EmailSource.Plugin);
+            }
+        }
+
+        if (c.UseAccountRequestsEmail)
+        {
+            foreach (var (id, email) in AccountRequestsEmails())
+            {
+                Add(id, email, EmailSource.AccountRequests);
+            }
+        }
+
+        return result;
+    }
+
     /// <summary>Forgets the cached Seerr list, e.g. after the settings change.</summary>
     public void ClearCache()
     {

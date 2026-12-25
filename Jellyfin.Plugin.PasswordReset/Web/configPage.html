@@ -191,12 +191,12 @@
 
                 <h2 class="sectionTitle" style="margin-top:1.5em">Update Seerr's email addresses</h2>
                 <div class="fieldDescription">Writes the address saved in this plugin (or given to Account Requests) to the person's Seerr account, so both match.</div>
-                <div class="pr-more">Matched by the Seerr account's linked Jellyfin user. Press Preview first: nothing changes until you tick people and press Update Seerr. Only the email is changed; the rest of each Seerr account's settings are kept. Addresses already used by another Seerr account are skipped.</div>
+                <div class="pr-more">Matched by the Seerr account's linked Jellyfin user. Press Preview first: nothing changes until you tick people and press Update Seerr. Only the email is changed; the rest of each Seerr account's settings are kept. When a person has more than one address, choose which one Seerr gets. Addresses already used by another Seerr account can't be chosen.</div>
                 <button is="emby-button" type="button" id="SyncPreviewBtn" class="raised emby-button"><span>Preview changes</span></button>
                 <button is="emby-button" type="button" id="SyncApplyBtn" class="raised emby-button" style="display:none"><span>Update Seerr</span></button>
                 <div class="pr-msg" id="SyncMsg"></div>
                 <table class="pr-users" id="SyncTable" style="display:none">
-                    <thead><tr><th><input type="checkbox" id="SyncAll" checked></th><th>User</th><th>Seerr has</th><th>Will become</th></tr></thead>
+                    <thead><tr><th><input type="checkbox" id="SyncAll" checked></th><th>User</th><th>Seerr has</th><th>Set Seerr to</th></tr></thead>
                     <tbody id="SyncRows"></tbody>
                 </table>
             </div>
@@ -471,23 +471,30 @@
                 return save().then(function () { return api('GET', 'PasswordReset/Seerr/Sync'); }).then(function (r) {
                     var items = r.items || [], n = 0;
                     $('SyncRows').innerHTML = items.map(function (i) {
-                        var can = i.action === 'update';
+                        var can = i.action === 'update', changeable = i.action !== 'same' && (i.options || []).some(function (o) { return !o.taken; });
                         if (can) n++;
-                        var note = i.action === 'same' ? 'Already the same' : i.action === 'conflict' ? esc(i.reason) : esc(i.newEmail);
-                        return '<tr data-id="' + esc(i.userId) + '"><td>' + (can ? '<input type="checkbox" class="pr-sync-pick" checked>' : '') + '</td><td>' + esc(i.name) + '</td><td>' + esc(i.seerrEmail || '(none)') + '</td><td' + (can ? '' : ' class="fieldDescription"') + '>' + note + '</td></tr>';
+                        var pick;
+                        if (i.action === 'same') pick = '<span class="fieldDescription">Already the same</span>';
+                        else {
+                            pick = '<select class="pr-sync-email" ' + (changeable ? '' : 'disabled') + ' style="max-width:22em;background:rgba(0,0,0,.3);color:inherit;border:1px solid rgba(255,255,255,.2);border-radius:4px;padding:.4em">' +
+                                (i.options || []).map(function (o) {
+                                    return '<option value="' + esc(o.email) + '"' + (o.taken ? ' disabled' : '') + (o.email === i.newEmail ? ' selected' : '') + '>' + esc(o.email) + ' (' + esc(SOURCES[o.source] || o.source) + (o.taken ? ', used by another Seerr account' : '') + ')</option>';
+                                }).join('') + '</select>' + (i.action === 'conflict' ? '<span class="fieldDescription" style="display:block">' + esc(i.reason) + '</span>' : '');
+                        }
+                        return '<tr data-id="' + esc(i.userId) + '"><td>' + (changeable ? '<input type="checkbox" class="pr-sync-pick"' + (can ? ' checked' : '') + '>' : '') + '</td><td>' + esc(i.name) + '</td><td>' + esc(i.seerrEmail || '(none)') + '</td><td>' + pick + '</td></tr>';
                     }).join('');
                     $('SyncTable').style.display = items.length ? '' : 'none';
                     $('SyncApplyBtn').style.display = n ? '' : 'none';
-                    say('SyncMsg', n ? n + ' Seerr account' + (n === 1 ? '' : 's') + ' would change. Untick anyone you want to leave, then press Update Seerr.' : (items.length ? 'Seerr already has the same addresses.' : 'No Seerr account linked to a Jellyfin user has an address saved here.'), n ? 'ok' : '');
+                    say('SyncMsg', n ? n + ' Seerr account' + (n === 1 ? '' : 's') + ' would change. Pick the address for each person (when more than one is held), untick anyone you want to leave, then press Update Seerr.' : (items.length ? 'Seerr already has the same addresses.' : 'No Seerr account linked to a Jellyfin user has an address saved here.'), n ? 'ok' : '');
                 }, function (err) { return errorText(err).then(function (t) { say('SyncMsg', t, 'err'); }); });
             }
             $('SyncPreviewBtn').addEventListener('click', syncPreview);
             $('SyncAll').addEventListener('change', function () { all('.pr-sync-pick').forEach(function (b) { b.checked = $('SyncAll').checked; }); });
             $('SyncApplyBtn').addEventListener('click', function () {
-                var ids = all('.pr-sync-pick').filter(function (b) { return b.checked; }).map(function (b) { return b.closest('tr').getAttribute('data-id'); });
+                var ids = all('.pr-sync-pick').filter(function (b) { return b.checked; }).map(function (b) { var tr = b.closest('tr'); return { UserId: tr.getAttribute('data-id'), Email: tr.querySelector('.pr-sync-email').value }; });
                 if (!ids.length) { say('SyncMsg', 'Tick at least one person.', 'err'); return; }
                 say('SyncMsg', 'Updating…');
-                api('POST', 'PasswordReset/Seerr/Sync', { UserIds: ids }).then(function (r) {
+                api('POST', 'PasswordReset/Seerr/Sync', { Choices: ids }).then(function (r) {
                     return syncPreview().then(function () { say('SyncMsg', 'Updated ' + r.updated + ' Seerr account' + (r.updated === 1 ? '' : 's') + (r.failed ? ', ' + r.failed + ' failed (see the server log or try again).' : '.'), r.failed ? 'err' : 'ok'); });
                 }, function (err) { return errorText(err).then(function (t) { say('SyncMsg', t, 'err'); }); });
             });

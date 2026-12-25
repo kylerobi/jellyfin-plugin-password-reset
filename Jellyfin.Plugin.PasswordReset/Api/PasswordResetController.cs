@@ -380,15 +380,23 @@ public class PasswordResetController : ControllerBase
     {
         try
         {
-            var wanted = body.UserIds?.ToHashSet();
+            var choices = (body.Choices ?? new()).Where(ch => ch.UserId != Guid.Empty).ToDictionary(ch => ch.UserId, ch => ch.Email?.Trim() ?? string.Empty);
             var items = await BuildSyncAsync(ct).ConfigureAwait(false);
             var results = new List<object>();
             var updated = 0;
-            foreach (var item in items.Where(i => i.Action == "update" && (wanted is null || wanted.Contains(i.UserId))))
+            foreach (var item in items.Where(i => choices.ContainsKey(i.UserId)))
             {
+                // Only an address held for this person, and not used by another Seerr account, can be written.
+                var chosen = item.Options.FirstOrDefault(o => string.Equals(o.Email, choices[item.UserId], StringComparison.OrdinalIgnoreCase));
+                if (chosen is null || chosen.Taken || string.Equals(chosen.Email, item.SeerrEmail.Trim(), StringComparison.OrdinalIgnoreCase))
+                {
+                    results.Add(new { userId = item.UserId, ok = false, error = "That address can't be used." });
+                    continue;
+                }
+
                 try
                 {
-                    await _seerr.SetEmailAsync(Config, item.SeerrId, item.NewEmail!, ct).ConfigureAwait(false);
+                    await _seerr.SetEmailAsync(Config, item.SeerrId, chosen.Email, ct).ConfigureAwait(false);
                     updated++;
                     results.Add(new { userId = item.UserId, ok = true });
                 }
@@ -415,7 +423,7 @@ public class PasswordResetController : ControllerBase
             throw new InvalidOperationException("Enter the Seerr address and API key first.");
         }
 
-        var local = _emails.LocalEmails(c);
+        var local = _emails.Candidates(c);
         var seerrUsers = await _seerr.GetUsersAsync(c, ct).ConfigureAwait(false);
         var taken = seerrUsers.Where(u => EmailLookup.LooksLikeEmail(u.Email))
             .GroupBy(u => u.Email.Trim(), StringComparer.OrdinalIgnoreCase)
@@ -424,35 +432,29 @@ public class PasswordResetController : ControllerBase
         var items = new List<SyncItem>();
         foreach (var s in seerrUsers.OrderBy(u => names.GetValueOrDefault(u.JellyfinUserId, u.Name), StringComparer.OrdinalIgnoreCase))
         {
-            if (!local.TryGetValue(s.JellyfinUserId, out var mine))
+            if (!local.TryGetValue(s.JellyfinUserId, out var found))
             {
                 continue;
             }
 
-            string action, reason = string.Empty;
-            if (string.Equals(mine, s.Email.Trim(), StringComparison.OrdinalIgnoreCase))
+            var options = found.Select(f => new SyncOption
             {
-                action = "same";
-            }
-            else if (taken.TryGetValue(mine, out var other) && other != s.JellyfinUserId)
-            {
-                action = "conflict";
-                reason = "Another Seerr account already uses this address.";
-            }
-            else
-            {
-                action = "update";
-            }
-
+                Email = f.Email!,
+                Source = f.Source.ToString(),
+                Taken = taken.TryGetValue(f.Email!, out var other) && other != s.JellyfinUserId
+            }).ToList();
+            var same = options.Any(o => string.Equals(o.Email, s.Email.Trim(), StringComparison.OrdinalIgnoreCase));
+            var usable = options.FirstOrDefault(o => !o.Taken);
             items.Add(new SyncItem
             {
                 UserId = s.JellyfinUserId,
                 SeerrId = s.Id,
                 Name = names.GetValueOrDefault(s.JellyfinUserId, s.Name),
                 SeerrEmail = s.Email,
-                NewEmail = mine,
-                Action = action,
-                Reason = reason
+                Options = options,
+                Action = same ? "same" : usable is null ? "conflict" : "update",
+                NewEmail = same ? s.Email.Trim() : usable?.Email,
+                Reason = !same && usable is null ? "Another Seerr account already uses this address." : string.Empty
             });
         }
 
@@ -615,7 +617,23 @@ public class TestEmailBody
 
 public class SyncBody
 {
-    public List<Guid>? UserIds { get; set; }
+    public List<SyncChoice>? Choices { get; set; }
+}
+
+public class SyncChoice
+{
+    public Guid UserId { get; set; }
+
+    public string? Email { get; set; }
+}
+
+public class SyncOption
+{
+    public string Email { get; set; } = string.Empty;
+
+    public string Source { get; set; } = string.Empty;
+
+    public bool Taken { get; set; }
 }
 
 public class SyncItem
@@ -633,4 +651,6 @@ public class SyncItem
     public string Action { get; set; } = string.Empty;
 
     public string Reason { get; set; } = string.Empty;
+
+    public List<SyncOption> Options { get; set; } = new();
 }
