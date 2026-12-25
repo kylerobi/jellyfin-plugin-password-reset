@@ -223,7 +223,11 @@ public class PasswordResetController : ControllerBase
                 var choices = await _emails.ChoicesAsync(c, user.Id, ct).ConfigureAwait(false);
                 if (choices.Count >= 2)
                 {
-                    emailChoices = choices.Select(f => (object)new { email = f.Email, source = f.Source.ToString() }).ToList();
+                    emailChoices = new List<object>();
+                    foreach (var f in choices)
+                    {
+                        emailChoices.Add(new { email = f.Email, source = f.Source.ToString(), taken = await _emails.UsedByOtherAsync(c, user.Id, f.Email!, ct).ConfigureAwait(false) });
+                    }
                 }
             }
         }
@@ -312,8 +316,8 @@ public class PasswordResetController : ControllerBase
 
         try
         {
-            var sentTo = await _reset.ChooseEmailAsync(me, body.Email ?? string.Empty, FallbackBase, ct).ConfigureAwait(false);
-            return Ok(new { ok = true, pending = sentTo is not null, sentTo });
+            await _reset.ChooseEmailAsync(me, body.Email ?? string.Empty, ct).ConfigureAwait(false);
+            return Ok(new { ok = true });
         }
         catch (InvalidOperationException ex)
         {

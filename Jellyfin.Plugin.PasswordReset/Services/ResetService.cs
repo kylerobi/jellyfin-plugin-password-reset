@@ -397,10 +397,12 @@ public class ResetService
         });
     }
 
+    public const string UsedMessage = "That address is already used by another account. Enter a different one.";
+
     /// <summary>
     /// Starts an email change from the person's profile. A confirmation link goes to the address on file, so a stolen session
-    /// alone can't redirect reset links. It goes to the new address instead when none is on file, or when that address already
-    /// belongs to another account (so the person has to prove it's theirs). Returns where it was sent.
+    /// alone can't redirect reset links, or to the new address when none is on file. An address another account already uses is
+    /// refused. Returns where the link was sent.
     /// </summary>
     public async Task<string> RequestEmailChangeAsync(User user, string newEmail, string fallbackBase, CancellationToken ct)
     {
@@ -423,15 +425,16 @@ public class ResetService
             throw new InvalidOperationException("That is already your email address.");
         }
 
-        var usedElsewhere = await _emails.UsedByOtherAsync(c, user.Id, newEmail, ct).ConfigureAwait(false);
-        return await SendChangeLinkAsync(c, user, newEmail, usedElsewhere || found.Email is null ? newEmail : found.Email, fallbackBase, ct).ConfigureAwait(false);
+        if (await _emails.UsedByOtherAsync(c, user.Id, newEmail, ct).ConfigureAwait(false))
+        {
+            throw new InvalidOperationException(UsedMessage);
+        }
+
+        return await SendChangeLinkAsync(c, user, newEmail, found.Email ?? newEmail, fallbackBase, ct).ConfigureAwait(false);
     }
 
-    /// <summary>
-    /// The person picked one of the addresses held for them. It's saved straight away, unless another account already has it:
-    /// then a link goes to that address and it's saved once they open it. Returns where the link was sent, or null if saved.
-    /// </summary>
-    public async Task<string?> ChooseEmailAsync(User user, string email, string fallbackBase, CancellationToken ct)
+    /// <summary>The person picked one of the addresses held for them. Saved straight away unless another account uses it.</summary>
+    public async Task ChooseEmailAsync(User user, string email, CancellationToken ct)
     {
         var c = Config;
         CheckCanChange(c, user);
@@ -444,7 +447,7 @@ public class ResetService
 
         if (await _emails.UsedByOtherAsync(c, user.Id, email, ct).ConfigureAwait(false))
         {
-            return await SendChangeLinkAsync(c, user, email, email, fallbackBase, ct).ConfigureAwait(false);
+            throw new InvalidOperationException(UsedMessage);
         }
 
         _store.Update(user.Id, r =>
@@ -452,7 +455,6 @@ public class ResetService
             r.Email = email;
             r.EmailUpdatedUtc = DateTime.UtcNow;
         });
-        return null;
     }
 
     private void CheckCanChange(PluginConfiguration c, User user)

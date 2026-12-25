@@ -53,7 +53,7 @@ Port 587 with STARTTLS works with most providers (Gmail, iCloud, Outlook, Fastma
 
 ### Email confirmation and conflicts
 
-The add-your-email prompt shown at sign-in emails a confirmation link to the address typed, and only saves it once the link is opened. If different addresses are held for someone (for example from sign-up and from Seerr) and they never picked one, they're asked which to use. Picking an address that another account already has also needs the emailed link.
+The add-your-email prompt shown at sign-in emails a confirmation link to the address typed, and only saves it once the link is opened. If different addresses are held for someone (for example from sign-up and from Seerr) and they never picked one, they're asked which to use. An address another account already has can't be used: they enter a different one. Until the link is opened, the prompt keeps coming back at sign-in to remind them.
 
 ### Profile page
 
