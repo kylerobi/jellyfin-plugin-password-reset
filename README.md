@@ -60,6 +60,10 @@ Port 587 with STARTTLS works with most providers (Gmail, iCloud, Outlook, Fastma
 
 The add-your-email prompt shown at sign-in emails a confirmation link to the address typed, and only saves it once the link is opened. If different addresses are held for someone (for example from sign-up and from Seerr) and they never picked one, they're asked which to use. An address another account already has can't be used: they enter a different one. Until the link is opened, the prompt keeps coming back at sign-in to remind them.
 
+### User pages in the Dashboard
+
+Dashboard → Users → a user → Profile has an **Email** box under the name, so you can see or change a person's address without opening the plugin. It's saved with that page's own **Save** button, and an address you set there doesn't need confirming. To hide it, untick **Show an email box on each user's page in the Dashboard** on the Addresses tab.
+
 ### Profile page
 
 On each person's own profile page in the web client, the plugin shows their email address with a **Change email address** button, and the password fields sit behind a **Change password** button. To change the address, the person enters the new one twice and a link is emailed to the new address, to prove it's theirs, and the address only changes once it's opened. The address on file, if there is one, is told about the change and gets a link to cancel it. That link works for 7 days, and puts the old address back if the change already went through. The section is hidden for accounts that can't use email reset, or while email isn't set up.

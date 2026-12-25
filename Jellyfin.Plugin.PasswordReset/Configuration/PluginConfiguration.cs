@@ -42,6 +42,9 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>After sign-in, ask people the plugin has no email address for to add one.</summary>
     public bool RequireEmailAtLogin { get; set; } = true;
 
+    /// <summary>Add an email box to each user's own page in the Dashboard (Dashboard → Users → a user → Profile).</summary>
+    public bool ShowEmailOnUserPage { get; set; } = true;
+
     /// <summary>Use the email address from the Account Requests plugin's sign-up, when it's installed.</summary>
     public bool UseAccountRequestsEmail { get; set; } = true;
 
