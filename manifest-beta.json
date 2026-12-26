@@ -2,8 +2,8 @@
   {
     "guid": "74fd02ad-e01a-4833-b88b-d85d8cf59157",
     "name": "Password Reset",
-    "description": "Replaces Jellyfin's \"Forgot password\" with email reset. People get a single-use temporary password by email (address saved in the plugin, from Account Requests, or from Seerr), sign in with it, and must choose a new password that meets your rules. People with no email address are asked for one after they sign in.",
-    "overview": "Email temporary passwords and make people choose a strong new one.",
+    "description": "Replaces Jellyfin's \"Forgot password\" with a reset link sent by email. The link works once and opens a page where the person chooses a new password, with your password rules shown as they type. Email addresses can be saved in the plugin or found through Account Requests or Seerr, and people without one are asked for it after they sign in. From the Dashboard you can manage addresses, send reset links and set the rules. Needs a mail server, or the Email Hub plugin.",
+    "overview": "Let people reset a forgotten password by email, following your rules.",
     "owner": "kylerobi",
     "category": "General",
     "versions": [
