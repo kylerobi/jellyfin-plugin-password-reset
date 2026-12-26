@@ -2,7 +2,7 @@
 
 Replaces Jellyfin's "Forgot password" screen with a proper email reset.
 
-- **Forgot password** on the sign-in page opens a reset page. People enter their username or email address and get a **single-use reset link** by email (it works for 30 minutes by default). The page never says whether an account exists.
+- **Forgot password** on the sign-in page opens a reset page. People enter their username or email address and get a **single-use reset link** by email (it works for 30 minutes by default). The page never says whether an account exists. Until a test email has been sent successfully from the **Email** tab (with the current mail settings), the button keeps opening Jellyfin's own reset.
 - **Choose a new password:** the link opens a page where people choose a new password. A live checklist shows your rules as they type.
 - **Your password rules:** minimum length, capital and lowercase letters, numbers, symbols, no username in the password, and a block on very common passwords. Optionally checked on every password change in Jellyfin too (profile page and Dashboard → Users).
 - **Email addresses:** Jellyfin has no email field, so the plugin looks in order at the address saved in the plugin, the one given when the person requested their account with the [Account Requests](https://github.com/kylerobi/jellyfin-plugin-account-requests) plugin, then their **Seerr / Jellyseerr** account. Addresses can also be kept in sync with Seerr.

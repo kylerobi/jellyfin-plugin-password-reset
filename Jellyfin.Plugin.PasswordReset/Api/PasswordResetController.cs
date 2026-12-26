@@ -53,7 +53,7 @@ public class PasswordResetController : ControllerBase
     [AllowAnonymous]
     public IActionResult Client()
     {
-        var settings = JsonSerializer.Serialize(new { enabled = Config.Enabled, baseUrl = _reset.BaseUrl, cssVersion = CssVersion(Config.CustomCss), userPageEmail = Config.ShowEmailOnUserPage }, WebJson);
+        var settings = JsonSerializer.Serialize(new { enabled = Config.Enabled && EmailHealth.IsWorking(_store, Config), baseUrl = _reset.BaseUrl, cssVersion = CssVersion(Config.CustomCss), userPageEmail = Config.ShowEmailOnUserPage }, WebJson);
         Response.Headers.CacheControl = "no-cache";
         return Content("window.PasswordResetSettings = " + settings + ";\n" + ReadResource("client.js"), "text/javascript; charset=utf-8");
     }
@@ -565,6 +565,11 @@ public class PasswordResetController : ControllerBase
             return BadRequest(new { error = ex is HttpRequestException or TaskCanceledException ? "Couldn't reach Seerr: " + ex.Message : ex.Message });
         }
     }
+
+    /// <summary>Whether a test email has gone through with the current mail settings. Until then, Jellyfin's own "Forgot password" stays on the sign-in page.</summary>
+    [HttpGet("Email/Status")]
+    [Authorize(Policy = "RequiresElevation")]
+    public IActionResult EmailStatus() => Ok(new { working = EmailHealth.IsWorking(_store, Config) });
 
     /// <summary>How the automatic Seerr sync is doing.</summary>
     [HttpGet("Seerr/Status")]
