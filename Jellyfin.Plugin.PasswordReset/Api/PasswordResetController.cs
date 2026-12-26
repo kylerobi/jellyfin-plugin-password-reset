@@ -40,6 +40,9 @@ public class PasswordResetController : ControllerBase
 
     private static PluginConfiguration Config => Plugin.Instance!.Configuration;
 
+    /// <summary>Resets are on, and either email has been tested or the administrator link file is in use. Otherwise nothing would be sent.</summary>
+    private bool ResetAvailable(PluginConfiguration c) => c.Enabled && (c.AdminResetToLog || EmailHealth.IsWorking(_store, c));
+
     private string Address => HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
 
     private string FallbackBase => $"{Request.Scheme}://{Request.Host}{Request.PathBase}";
@@ -65,7 +68,7 @@ public class PasswordResetController : ControllerBase
     public IActionResult Forgot()
     {
         var c = Config;
-        return Page("forgot.html", new { enabled = c.Enabled, serverName = _reset.ServerName, minutes = ResetService.LinkMinutes(c), adminsRecoverable = _reset.AdminsCanReset(c) });
+        return Page("forgot.html", new { enabled = ResetAvailable(c), serverName = _reset.ServerName, minutes = ResetService.LinkMinutes(c), adminsRecoverable = _reset.AdminsCanReset(c) });
     }
 
     /// <summary>The page the emailed link opens. The token is after the # in the link, so the page's script sends it.</summary>
@@ -196,9 +199,9 @@ public class PasswordResetController : ControllerBase
     public async Task<IActionResult> RequestReset([FromBody] ResetBody body, CancellationToken ct)
     {
         var c = Config;
-        if (!c.Enabled)
+        if (!ResetAvailable(c))
         {
-            return BadRequest(new { error = "Password reset by email is turned off on this server. Ask the server owner for help." });
+            return BadRequest(new { error = "Password reset by email isn't available on this server right now. Ask the server owner for help." });
         }
 
         if (string.IsNullOrWhiteSpace(body.Identifier))
