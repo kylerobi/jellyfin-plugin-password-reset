@@ -40,6 +40,21 @@ Screenshots are from a stock Jellyfin 12.4 web client with no custom CSS.
 2. Install **Password Reset** from the catalog and restart Jellyfin.
 3. Open **Dashboard → Password Reset**, fill in the **Email** tab (and **Addresses** if you use Seerr), send a test email, then press **Save**.
 
+## Compatibility
+
+- **Required:** Jellyfin 12 or newer, an SMTP mail server (STARTTLS on port 587) to send the links, and an email address for each person (kept in the plugin, taken from Account Requests or from Seerr).
+- **Optional plugins and services:** [Seerr](https://github.com/seerr-team/seerr) (finds email addresses and can keep them in sync), [Account Requests](https://github.com/kylerobi/jellyfin-plugin-account-requests) (its approved addresses are used, and the email look and mail settings can be copied from it) and [Email Hub](https://github.com/kylerobi/jellyfin-plugin-email-hub) (send the emails through its mail server and look).
+- **Tested with:** Jellyfin 12.4 in Docker, with Seerr and Mailpit as the mail server. Not tested: Jellyfin before 12, apps with their own sign-in screen (Infuse, Swiftfin, TV apps), which don't show the "Forgot password" change and use the `/PasswordReset/Forgot` link instead.
+- **Setup check:** "Forgot password" keeps opening Jellyfin's own reset until a test email has been sent successfully from the **Email** tab with the current mail settings. After you change the mail settings, send a test again. If you update from a version before 1.3.1, send one test email after updating.
+
+## Security
+
+- The pages for asking for a reset, choosing a new password and adding an email address are public (`/PasswordReset/...`), because the people using them can't sign in. They are limited per IP address and per account, and the page never says whether an account exists.
+- A reset link works once, expires (30 minutes by default) and is replaced if someone asks again. Asking for a reset changes nothing, so no one can lock someone else out. The token sits after `#` in the link, so it isn't sent to the server in the address or written to a proxy's logs, and only its SHA-256 hash is stored.
+- Resetting, editing addresses and every setting need an administrator.
+- The plugin's files (users, hashes, settings with the mail password and Seerr key) are readable only by the account Jellyfin runs as, but aren't encrypted. A person's address is removed when their account is deleted.
+- If you allow an administrator reset, the link goes to a private file, not the log. See the notes below.
+
 ## How it works
 
 - **Nobody can be locked out by someone else.** Asking for a reset doesn't change anything: the current password keeps working until a new one is chosen from the link. A link works once, and asking again replaces the previous link.
