@@ -195,7 +195,7 @@
                     <p class="pr-lead">People enter their username or email and get a link to choose a new password.</p>
                     <div class="pr-opt">
                         <label class="checkboxContainer"><input is="emby-checkbox" type="checkbox" data-key="Enabled" /><span>Use this for "Forgot password" on the sign-in page</span></label>
-                        <div class="pr-more">The "Forgot password" button on the sign-in page opens this plugin's reset page instead of Jellyfin's, which only works on your home network and writes a PIN to a file on the server. The person enters their username or email and gets a link by email. The link opens a page where they choose a new password that meets your rules. The page never says whether an account exists. Their current password keeps working until they choose a new one, so nobody can lock someone out by asking for resets.</div>
+                        <div class="pr-more">The "Forgot password" button on the sign-in page opens this plugin's reset page instead of Jellyfin's, which only works on your home network and writes a PIN to a file on the server. The person enters their username or email and gets a link by email. The link opens a page where they choose a new password that meets your rules. The page never says whether an account exists. Their current password keeps working until they choose a new one, so nobody can lock someone out by asking for resets. Until a test email has been sent successfully with your current mail settings (Email tab), the sign-in page keeps Jellyfin's own Forgot password; changing the mail settings means testing again.</div>
                     </div>
                     <div class="inputContainer"><input is="emby-input" type="text" data-key="PublicUrl" id="PublicUrl" placeholder="https://jellyfin.example.com" label="Public Jellyfin address" /><div class="fieldDescription">The address people open Jellyfin on. Links in emails start with it.</div><div class="fieldDescription pr-err" id="PublicUrlWarn"></div><div class="pr-more">For example https://jellyfin.example.com, with your base URL on the end if you use one (https://example.com/jellyfin). If you leave it blank, the link uses the address the reset was asked for on. That's fine when everyone uses the same address, but a reset you send from the Users tab on your home network would then get a link that only works at home.</div></div>
                     <div class="inputContainer"><input is="emby-input" type="text" id="ForgotUrl" readonly label="Reset page" /><div class="fieldDescription">You can also share this link directly.</div></div>
@@ -646,7 +646,7 @@
                 if (!on || !hub || hub.ready) say('HubMsg', '');
                 else say('HubMsg', hub.installed ? 'Fill in the mail server in Email Hub first. Until then, this plugin\'s own is used.' : 'Email Hub isn\'t installed, or needs an update. Until then, this plugin\'s own mail server is used.', 'err');
             }
-            function loadHub() { return api('GET', 'PasswordReset/Email/Hub').then(function (r) { hub = r; showSendWith(); showSetup(); }, function () { }); }
+            function loadHub() { loadEmailStatus(); return api('GET', 'PasswordReset/Email/Hub').then(function (r) { hub = r; showSendWith(); showSetup(); }, function () { }); }
 
             // Show only what goes with the chosen option.
             function showWhen() {
@@ -668,11 +668,14 @@
             });
 
             // What still has to be filled in before resets work, from the saved settings.
+            var emailWorking = null;
+            function loadEmailStatus() { return api('GET', 'PasswordReset/Email/Status').then(function (r) { emailWorking = !!r.working; showSetup(); }, function () { }); }
             function showSetup() {
                 var todo = [];
                 if (!(config.UseEmailHub && (!hub || hub.ready)) && (!config.SmtpHost || !config.SmtpFromAddress)) todo.push(['email', 'Add your mail server', 'so emails can be sent']);
                 if (!config.PublicUrl) todo.push(['reset', 'Set the public Jellyfin address', 'so links in emails work away from home']);
                 if (!config.Enabled) todo.push(['reset', 'Turn on Forgot password', 'so people can reset from the sign-in page']);
+                else if (emailWorking === false) todo.push(['email', 'Send a test email', "that arrives. Until then the sign-in page keeps Jellyfin's own Forgot password"]);
                 $('SetupList').innerHTML = todo.map(function (t) { return '<li><button type="button" data-go="' + t[0] + '">' + t[1] + '</button> ' + t[2] + '.</li>'; }).join('');
                 $('Setup').hidden = !todo.length;
             }
@@ -822,7 +825,7 @@
 
             function save() {
                 collect(config);
-                return ApiClient.updatePluginConfiguration(pluginId, config).then(function (r) { setDirty(false); showSetup(); loadStatus(); setTimeout(loadStatus, 2500); return r; });
+                return ApiClient.updatePluginConfiguration(pluginId, config).then(function (r) { setDirty(false); loadEmailStatus(); showSetup(); loadStatus(); setTimeout(loadStatus, 2500); return r; });
             }
 
             $('PasswordResetForm').addEventListener('submit', function (e) {
@@ -875,13 +878,13 @@
             $('TestEmailBtn').addEventListener('click', function () {
                 say('EmailMsg', 'Sending…');
                 save().then(function () { return api('POST', 'PasswordReset/Email/Test', { To: $('TestEmailTo').value }); })
-                    .then(function (r) { say('EmailMsg', r.message, 'ok'); }, function (err) { return errorText(err).then(function (t) { say('EmailMsg', t, 'err'); }); });
+                    .then(function (r) { say('EmailMsg', r.message, 'ok'); loadEmailStatus(); }, function (err) { return errorText(err).then(function (t) { say('EmailMsg', t, 'err'); }); });
             });
 
             $('TestResetBtn').addEventListener('click', function () {
                 say('TestResetMsg', 'Sending…');
                 save().then(function () { return api('POST', 'PasswordReset/Email/TestReset', { To: $('TestResetTo').value }); })
-                    .then(function (r) { say('TestResetMsg', r.message, 'ok'); }, function (err) { return errorText(err).then(function (t) { say('TestResetMsg', t, 'err'); }); });
+                    .then(function (r) { say('TestResetMsg', r.message, 'ok'); loadEmailStatus(); }, function (err) { return errorText(err).then(function (t) { say('TestResetMsg', t, 'err'); }); });
             });
             $('TestEmailTo').addEventListener('change', function () { if (!$('TestResetTo').value) $('TestResetTo').value = $('TestEmailTo').value; });
 

@@ -40,6 +40,9 @@ public class PasswordResetController : ControllerBase
 
     private static PluginConfiguration Config => Plugin.Instance!.Configuration;
 
+    /// <summary>Resets are on, and either email has been tested or the administrator link file is in use. Otherwise nothing would be sent.</summary>
+    private bool ResetAvailable(PluginConfiguration c) => c.Enabled && (c.AdminResetToLog || EmailHealth.IsWorking(_store, c));
+
     private string Address => HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
 
     private string FallbackBase => $"{Request.Scheme}://{Request.Host}{Request.PathBase}";
@@ -53,7 +56,7 @@ public class PasswordResetController : ControllerBase
     [AllowAnonymous]
     public IActionResult Client()
     {
-        var settings = JsonSerializer.Serialize(new { enabled = Config.Enabled, baseUrl = _reset.BaseUrl, cssVersion = CssVersion(Config.CustomCss), userPageEmail = Config.ShowEmailOnUserPage }, WebJson);
+        var settings = JsonSerializer.Serialize(new { enabled = Config.Enabled && EmailHealth.IsWorking(_store, Config), baseUrl = _reset.BaseUrl, cssVersion = CssVersion(Config.CustomCss), userPageEmail = Config.ShowEmailOnUserPage }, WebJson);
         Response.Headers.CacheControl = "no-cache";
         return Content("window.PasswordResetSettings = " + settings + ";\n" + ReadResource("client.js"), "text/javascript; charset=utf-8");
     }
@@ -65,7 +68,7 @@ public class PasswordResetController : ControllerBase
     public IActionResult Forgot()
     {
         var c = Config;
-        return Page("forgot.html", new { enabled = c.Enabled, serverName = _reset.ServerName, minutes = ResetService.LinkMinutes(c), adminsRecoverable = _reset.AdminsCanReset(c) });
+        return Page("forgot.html", new { enabled = ResetAvailable(c), serverName = _reset.ServerName, minutes = ResetService.LinkMinutes(c), adminsRecoverable = _reset.AdminsCanReset(c) });
     }
 
     /// <summary>The page the emailed link opens. The token is after the # in the link, so the page's script sends it.</summary>
@@ -196,9 +199,9 @@ public class PasswordResetController : ControllerBase
     public async Task<IActionResult> RequestReset([FromBody] ResetBody body, CancellationToken ct)
     {
         var c = Config;
-        if (!c.Enabled)
+        if (!ResetAvailable(c))
         {
-            return BadRequest(new { error = "Password reset by email is turned off on this server. Ask the server owner for help." });
+            return BadRequest(new { error = "Password reset by email isn't available on this server right now. Ask the server owner for help." });
         }
 
         if (string.IsNullOrWhiteSpace(body.Identifier))
@@ -565,6 +568,11 @@ public class PasswordResetController : ControllerBase
             return BadRequest(new { error = ex is HttpRequestException or TaskCanceledException ? "Couldn't reach Seerr: " + ex.Message : ex.Message });
         }
     }
+
+    /// <summary>Whether a test email has gone through with the current mail settings. Until then, Jellyfin's own "Forgot password" stays on the sign-in page.</summary>
+    [HttpGet("Email/Status")]
+    [Authorize(Policy = "RequiresElevation")]
+    public IActionResult EmailStatus() => Ok(new { working = EmailHealth.IsWorking(_store, Config) });
 
     /// <summary>How the automatic Seerr sync is doing.</summary>
     [HttpGet("Seerr/Status")]
