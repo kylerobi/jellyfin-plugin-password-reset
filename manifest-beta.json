@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "1.3.2.175",
+        "changelog": "- The settings page now tells you when the Tabs and Menus plugin is missing and can install it. If you still have Custom Tabs, it can replace it and keeps your tabs and settings.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/kylerobi/jellyfin-plugin-password-reset/releases/download/beta-1.3.2.175/password-reset_1.3.2.175.zip",
+        "checksum": "56063a461129dc498b97332c29d6c164",
+        "timestamp": "2026-12-30T01:47:53Z"
+      },
+      {
         "version": "1.3.1.172",
         "changelog": "- Security: the Seerr key is no longer sent on when Seerr's address redirects to a different port on the same server.",
         "targetAbi": "12.0.0.0",
