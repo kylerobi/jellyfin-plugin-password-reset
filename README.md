@@ -40,6 +40,8 @@ Screenshots are from a stock Jellyfin 12.4 web client with no custom CSS.
 2. Install **Password Reset** from the catalog and restart Jellyfin.
 3. Open **Dashboard → Password Reset**, fill in the **Email** tab (and **Addresses** if you use Seerr), send a test email, then press **Save**.
 
+**Tabs and Menus:** Password Reset is meant to run together with [Tabs and Menus](https://github.com/kylerobi/jellyfin-plugin-tabs-and-menus). If that plugin is missing, the settings page offers to install it; if you still have Custom Tabs, it offers to replace it and keeps your tabs and settings. Password Reset works without it too.
+
 ## Compatibility
 
 - **Required:** Jellyfin 12 or newer, an SMTP mail server (STARTTLS on port 587) to send the links, and an email address for each person (kept in the plugin, taken from Account Requests or from Seerr).
